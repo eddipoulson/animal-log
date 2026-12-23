@@ -28,7 +28,7 @@ export async function load({ locals }) {
 			revoked: share.revoked,
 			expired: Date.parse(share.expiresAt) <= now,
 			permission: share.permission,
-			groups: (share.sharedAnimals ?? []).map((id) => animalNames.get(id) ?? 'Removed group')
+			groups: (share.sharedAnimals ?? []).map((id) => animalNames.get(id) ?? 'Removed animal')
 		}))
 	};
 }
@@ -39,15 +39,15 @@ export const actions = {
 		const formData = await request.formData();
 		const groupIds = [...new Set(formData.getAll('animals').map(String))];
 		const permission = String(formData.get('permission') ?? '');
-		if (!groupIds.length) return fail(400, { error: 'Select at least one animal group.' });
+		if (!groupIds.length) return fail(400, { error: 'Select at least one animal.' });
 		if (groupIds.length > 100 || groupIds.some((id) => !/^[a-z0-9]{15}$/.test(id))) {
-			return fail(400, { error: 'Choose valid animal groups.' });
+			return fail(400, { error: 'Choose valid animals.' });
 		}
 		if (!['feeding_and_tasks', 'feeding_only', 'view_only'].includes(permission)) {
 			return fail(400, { error: 'Choose a valid link permission.' });
 		}
 
-		// PocketBase checks that every group belongs to this household.
+		// PocketBase checks that every animal belongs to this household.
 		const result = await callCareApi(locals.pb, 'vacation-share/create', {
 			household: locals.household.id,
 			groupIds,

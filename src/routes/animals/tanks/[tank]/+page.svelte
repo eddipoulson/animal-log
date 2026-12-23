@@ -15,6 +15,9 @@
 	} from '$lib/care.js';
 	import DuplicateWarning from '$lib/DuplicateWarning.svelte';
 	import LineChart from '$lib/LineChart.svelte';
+	import TankSizeFields from '$lib/Tanks/TankSizeFields.svelte';
+	import TankSizeWarnings from '$lib/Tanks/TankSizeWarnings.svelte';
+	import { describeTankSize, tankWarnings, usesMetric } from '$lib/species.js';
 	import { formatDateOnly, formatDateTime, timeSince } from '$lib/dates.js';
 
 	let { data, form } = $props();
@@ -23,6 +26,8 @@
 	let editing = $state(false);
 
 	let tank = $derived(data.tank);
+	let metric = $derived(usesMetric(data.household.tempUnit));
+	let sizeWarnings = $derived(tankWarnings(tank, data.animals, metric));
 	let unitFor = $derived((metric) => metricUnit(metric, data.household.tempUnit));
 	let metrics = $derived(
 		metricsFor(tank.kind).map((key) => {
@@ -97,9 +102,10 @@
 	<header>
 		<a href={resolve('/animals/tanks')} class="text-sm font-bold text-emerald-700 hover:underline">Tanks</a>
 		<h1 class="mt-1 font-lora text-3xl font-semibold">{tank.name}</h1>
-		<p class="mt-1 text-sm text-stone-500">{[TANK_KINDS[tank.kind], tank.size].filter(Boolean).join(' · ')}</p>
+		<p class="mt-1 text-sm text-stone-500">{[TANK_KINDS[tank.kind], describeTankSize(tank, metric)].filter(Boolean).join(' · ')}</p>
 		{#if tank.notes}<p class="mt-2 whitespace-pre-line text-sm text-stone-600">{tank.notes}</p>{/if}
 	</header>
+	<TankSizeWarnings warnings={sizeWarnings} />
 	{#if tank.photo}
 		<img src={`${resolve(`/animals/tanks/${tank.id}/photo`)}?v=${tank.photo}`} alt={tank.name} class="max-h-80 w-full rounded-2xl object-cover" />
 	{/if}
@@ -197,7 +203,7 @@
 				<button class="primary-button"><Utensils size={16} /> {form?.duplicates?.length ? 'Log it anyway' : 'Feed selected'}</button>
 			</form>
 		{:else}
-			<p class="mt-1 text-sm text-stone-500">Nothing lives here yet. Choose this tank when you add or edit an animal group.</p>
+			<p class="mt-1 text-sm text-stone-500">Nothing lives here yet. Choose this tank when you add or edit an animal.</p>
 		{/if}
 	</section>
 
@@ -251,16 +257,13 @@
 					<label for="name" class="mb-1.5 block text-sm font-bold text-stone-700">Name</label>
 					<input id="name" name="name" class="field" value={tank.name} required maxlength="100" />
 				</div>
-				<div>
+				<div class="sm:col-span-2">
 					<label for="kind" class="mb-1.5 block text-sm font-bold text-stone-700">Type</label>
 					<select id="kind" name="kind" class="field" value={tank.kind}>
 						{#each Object.entries(TANK_KINDS) as [value, label] (value)}<option {value}>{label}</option>{/each}
 					</select>
 				</div>
-				<div>
-					<label for="size" class="mb-1.5 block text-sm font-bold text-stone-700">Size</label>
-					<input id="size" name="size" class="field" value={tank.size} maxlength="100" />
-				</div>
+				<TankSizeFields {tank} tempUnit={data.household.tempUnit} />
 				<div class="sm:col-span-2">
 					<label for="notes" class="mb-1.5 block text-sm font-bold text-stone-700">Notes</label>
 					<textarea id="notes" name="notes" class="field min-h-20 resize-y" value={tank.notes}></textarea>

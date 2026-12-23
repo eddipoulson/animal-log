@@ -90,9 +90,8 @@
 		</p>
 	{/if}
 	<header class="mb-5 flex items-start justify-between gap-4">
-		<div>
-			<p class="text-sm font-bold text-emerald-700">Animal profile</p>
-			<h1 class="mt-1 font-lora text-3xl font-semibold">{data.name}</h1>
+		<div class="min-w-0 flex-1">
+			<h1 class="font-lora text-3xl font-semibold">{data.name}</h1>
 			<p class="mt-1 text-sm text-stone-500">
 				{data.quantity > 1 ? `${data.quantity} · ` : ''}{data.description}
 				{#if data.habitatName}<span>

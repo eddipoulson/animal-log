@@ -1,11 +1,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getHouseholdRecord, listHousehold, requireEditor } from '$lib/server/household.js';
 import { parseAnimal } from '$lib/server/animals.js';
+import { tankSize } from '$lib/server/tanks.js';
 
 export async function load({ locals }) {
 	requireEditor(locals);
-	const habitats = await listHousehold(locals, 'habitats', { sort: 'name', fields: 'id,name' });
-	return { habitats: habitats.map(({ id, name }) => ({ id, name })) };
+	const habitats = await listHousehold(locals, 'habitats', { sort: 'name' });
+	return {
+		habitats: habitats.map((tank) => ({ id: tank.id, name: tank.name, ...tankSize(tank) }))
+	};
 }
 
 export const actions = {

@@ -10,7 +10,7 @@ routerAdd(
 			groupIds.length > 100 ||
 			groupIds.some((id) => !/^[a-z0-9]{15}$/.test(id))
 		) {
-			return event.json(400, { error: 'Choose valid animal groups.' });
+			return event.json(400, { error: 'Choose valid animals.' });
 		}
 		if (!['feeding_and_tasks', 'feeding_only', 'view_only'].includes(permission)) {
 			return event.json(400, { error: 'Choose a valid link permission.' });
@@ -26,7 +26,7 @@ routerAdd(
 			.findRecordsByIds('animals', groupIds)
 			.filter((animal) => animal.getString('household') === householdId);
 		if (groups.length !== groupIds.length) {
-			return event.json(400, { error: 'Choose only animal groups in your household.' });
+			return event.json(400, { error: 'Choose only animals in your household.' });
 		}
 
 		const token = $security.randomString(48);
@@ -153,7 +153,7 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 		.findRecordsByIds('animals', share.getStringSlice('sharedAnimals'))
 		.filter((animal) => animal.getString('household') === householdId);
 	const group = groups.find((animal) => animal.id === body.animalId);
-	if (!group) return event.json(404, { error: 'That animal group is not included in this link.' });
+	if (!group) return event.json(404, { error: 'That animal is not included in this link.' });
 
 	const permission = share.getString('permission');
 	if (body.action === 'feed') {
@@ -176,7 +176,7 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 			);
 			if (recent.length) {
 				return event.json(409, {
-					error: 'This group was already fed recently.',
+					error: 'This animal was already fed recently.',
 					duplicate: {
 						animal: group.id,
 						animalName: group.getString('name'),

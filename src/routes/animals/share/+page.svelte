@@ -20,7 +20,7 @@
 	<header>
 		<p class="text-sm font-bold text-emerald-700">Vacation care</p>
 		<h1 class="mt-1 font-lora text-3xl font-semibold">Share a care link</h1>
-		<p class="mt-1 text-sm text-stone-500">A helper can log care for selected groups without creating an account.</p>
+		<p class="mt-1 text-sm text-stone-500">A helper can log care for the animals you choose without creating an account.</p>
 	</header>
 
 	<div class="flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
@@ -30,11 +30,11 @@
 
 	<section class="surface p-4 sm:p-5">
 		<h2 class="mb-1 font-lora text-xl font-semibold">Create a new link</h2>
-		<p class="mb-4 text-sm text-stone-500">Only the groups you select are visible through this link.</p>
+		<p class="mb-4 text-sm text-stone-500">Only the animals you select are visible through this link.</p>
 		{#if data.animals.length}
 			<form method="POST" action="?/create" use:enhance class="grid gap-4">
 				<fieldset class="grid gap-2">
-					<legend class="mb-1 text-sm font-bold text-stone-700">Animal groups</legend>
+					<legend class="mb-1 text-sm font-bold text-stone-700">Animals</legend>
 					{#each data.animals as animal (animal.id)}
 						<label class="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 p-3 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50">
 							<input type="checkbox" name="animals" value={animal.id} class="mt-1 h-4 w-4 accent-emerald-700" />
@@ -58,7 +58,7 @@
 			</form>
 		{:else}
 			<div class="rounded-xl bg-stone-50 p-4 text-sm text-stone-500">
-				Add at least one animal group before creating a care link.
+				Add at least one animal before creating a care link.
 			</div>
 		{/if}
 

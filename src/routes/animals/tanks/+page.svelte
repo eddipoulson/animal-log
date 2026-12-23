@@ -1,8 +1,9 @@
 <script>
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { ChevronRight, PanelsTopLeft, Plus } from 'lucide-svelte';
+	import { ChevronRight, PanelsTopLeft, Plus, TriangleAlert } from 'lucide-svelte';
 	import { TANK_KINDS } from '$lib/care.js';
+	import TankSizeFields from '$lib/Tanks/TankSizeFields.svelte';
 
 	let { data, form } = $props();
 </script>
@@ -31,7 +32,10 @@
 					<span class="block text-sm text-stone-500">
 						{[TANK_KINDS[habitat.kind], habitat.size].filter(Boolean).join(' · ') || 'Type not set'}
 					</span>
-					<span class="block text-sm text-stone-500">{habitat.groupCount} animal {habitat.groupCount === 1 ? 'group' : 'groups'}</span>
+					<span class="block text-sm text-stone-500">{habitat.animalCount} {habitat.animalCount === 1 ? 'animal' : 'animals'}</span>
+					{#if habitat.tooSmallFor.length}
+						<span class="mt-1 flex items-center gap-1 text-xs font-bold text-amber-800"><TriangleAlert size={13} class="shrink-0" /> Check size for {habitat.tooSmallFor.join(', ').toLowerCase()}</span>
+					{/if}
 				</span>
 				<ChevronRight size={18} class="shrink-0 text-stone-400" />
 			</a>
@@ -39,7 +43,7 @@
 			<div class="surface flex flex-col items-center px-6 py-10 text-center">
 				<PanelsTopLeft size={28} class="mb-3 text-emerald-700" />
 				<p class="font-semibold text-stone-800">No tanks yet</p>
-				<p class="mt-1 text-sm text-stone-500">Create a tank, then assign animal groups to it.</p>
+				<p class="mt-1 text-sm text-stone-500">Create a tank, then add your animals to it.</p>
 			</div>
 		{/each}
 	</section>
@@ -52,16 +56,13 @@
 					<label for="name" class="mb-1.5 block text-sm font-bold text-stone-700">Tank name</label>
 					<input id="name" name="name" class="field" placeholder="e.g. Living room terrarium" required maxlength="100" />
 				</div>
-				<div>
+				<div class="sm:col-span-2">
 					<label for="kind" class="mb-1.5 block text-sm font-bold text-stone-700">Type</label>
 					<select id="kind" name="kind" class="field">
 						{#each Object.entries(TANK_KINDS) as [value, label] (value)}<option {value}>{label}</option>{/each}
 					</select>
 				</div>
-				<div>
-					<label for="size" class="mb-1.5 block text-sm font-bold text-stone-700">Size <span class="font-normal text-stone-400">· optional</span></label>
-					<input id="size" name="size" class="field" placeholder="e.g. 20 gallons" maxlength="100" />
-				</div>
+				<TankSizeFields tempUnit={data.household.tempUnit} />
 				{#if form?.error}<p class="text-sm text-red-700 sm:col-span-2" role="alert">{form.error}</p>{/if}
 				<button class="primary-button sm:col-span-2"><Plus size={17} /> Add tank</button>
 			</form>

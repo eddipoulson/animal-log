@@ -18,6 +18,7 @@ export function parseAnimal(formData) {
 			description,
 			quantity,
 			feedEvery,
+			juvenile: formData.has('juvenile'),
 			habitat: String(formData.get('habitat') ?? ''),
 			dates: useInterval ? [] : DAYS_OF_WEEK.filter((day) => formData.getAll(day).includes(day))
 		}

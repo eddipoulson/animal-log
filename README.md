@@ -1,6 +1,6 @@
 # CritterCare
 
-CritterCare helps animal owners keep feeding schedules, logs, tanks, and care tasks in one place. Users can add animal groups, track feedings, and see when each group was last fed. Tanks can contain multiple animal groups, with a quantity for each group. Owners can also create seven-day vacation-care links for selected groups; helpers can log feedings and complete eligible tasks without an account.
+CritterCare helps animal owners keep feeding schedules, logs, tanks, and care tasks in one place. Users can add animals, track feedings, and see when each group was last fed. Tanks can contain multiple animal groups, with a quantity for each group. Owners can also create seven-day vacation-care links for selected groups; helpers can log feedings and complete eligible tasks without an account.
 
 The tasks page supports care reminders with an optional due date and notes. Tasks can repeat, belong to a tank or an animal, and be assigned to someone or rotated between everyone in the household. Completing a repeating task creates the next one.
 

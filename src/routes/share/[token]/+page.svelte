@@ -138,8 +138,8 @@
 			</section>
 		{:else}
 			<section class="surface px-6 py-12 text-center">
-				<h2 class="font-lora text-xl font-semibold">No animal groups in this link</h2>
-				<p class="mt-2 text-sm text-stone-500">Ask the owner to share the groups you’re caring for.</p>
+				<h2 class="font-lora text-xl font-semibold">No animals in this link</h2>
+				<p class="mt-2 text-sm text-stone-500">Ask the owner to share the animals you’re caring for.</p>
 			</section>
 		{/each}
 	{/if}

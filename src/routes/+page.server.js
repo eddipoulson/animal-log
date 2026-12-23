@@ -44,7 +44,7 @@ export async function load({ locals }) {
 			fedBy: feeding.fedBy,
 			amount: feeding.amount,
 			refused: feeding.refused,
-			animalName: feeding.expand?.animal?.name ?? 'Animal group',
+			animalName: feeding.expand?.animal?.name ?? 'Animal',
 			habitatName: feeding.expand?.animal?.expand?.habitat?.name ?? ''
 		})),
 		tasks: tasks.map((task) => ({

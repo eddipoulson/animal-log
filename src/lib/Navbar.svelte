@@ -1,10 +1,11 @@
 <script>
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/stores';
 	import {
-		Activity,
 		ChevronDown,
 		Ellipsis,
 		Home,
+		ListChecks,
 		Package,
 		PanelsTopLeft,
 		PawPrint,
@@ -18,7 +19,7 @@
 	const primaryLinks = [
 		{ href: '/', label: 'Home', icon: Home },
 		{ href: '/animals', label: 'Animals', icon: PawPrint },
-		{ href: '/animals/tasks', label: 'Tasks', icon: Activity },
+		{ href: '/animals/tasks', label: 'Tasks', icon: ListChecks },
 		{ href: '/animals/add-food', label: 'Feed', icon: UtensilsCrossed }
 	];
 	const allMoreLinks = [
@@ -52,11 +53,19 @@
 		);
 	}
 
-	function closeMore(event) {
-		const menu = event.currentTarget.closest('details');
-		if (menu) menu.open = false;
-	}
+	// Closes on any navigation, a click anywhere else, or Escape.
+	let moreOpen = $state(false);
+	afterNavigate(() => (moreOpen = false));
 </script>
+
+<svelte:window
+	onclick={(event) => {
+		if (!event.target.closest('[data-more]')) moreOpen = false;
+	}}
+	onkeydown={(event) => {
+		if (event.key === 'Escape') moreOpen = false;
+	}}
+/>
 
 {#if $page.data?.user}
 	<header class="sticky top-0 z-40 hidden border-b border-stone-200/80 bg-white/90 backdrop-blur sm:block">
@@ -80,22 +89,24 @@
 						{link.label}
 					</a>
 				{/each}
-				<details class="group relative">
-					<summary
+				<div class="relative" data-more>
+					<button
+						type="button"
+						aria-expanded={moreOpen}
+						onclick={() => (moreOpen = !moreOpen)}
 						aria-current={moreIsActive() ? 'page' : undefined}
-						class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors {moreIsActive()
+						class="flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors {moreIsActive()
 							? 'bg-emerald-50 text-emerald-800'
 							: 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'}"
 					>
 						<Ellipsis size={18} />
 						More
-						<ChevronDown size={14} class="transition-transform group-open:rotate-180" />
-					</summary>
-					<div class="absolute right-0 top-full mt-2 w-52 rounded-2xl border border-stone-200 bg-white p-2 shadow-xl">
+						<ChevronDown size={14} class={['transition-transform', moreOpen && 'rotate-180']} />
+					</button>
+					<div class={[!moreOpen && 'hidden', 'absolute right-0 top-full mt-2 w-52 rounded-2xl border border-stone-200 bg-white p-2 shadow-xl']}>
 						{#each moreLinks as link (link.href)}
 							<a
 								href={resolve(link.href)}
-								onclick={closeMore}
 								aria-current={isActive(link) ? 'page' : undefined}
 								class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold {isActive(link)
 									? 'bg-emerald-50 text-emerald-800'
@@ -106,7 +117,7 @@
 							</a>
 						{/each}
 					</div>
-				</details>
+				</div>
 			</div>
 		</nav>
 	</header>
@@ -128,22 +139,24 @@
 					<span class="text-[10px] font-semibold">{link.label}</span>
 				</a>
 			{/each}
-			<details class="group relative">
-				<summary
+			<div class="relative" data-more>
+				<button
+					type="button"
 					aria-label="More navigation"
+					aria-expanded={moreOpen}
+					onclick={() => (moreOpen = !moreOpen)}
 					aria-current={moreIsActive() ? 'page' : undefined}
-					class="flex min-w-0 cursor-pointer list-none flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-stone-400 transition-colors active:scale-95 {moreIsActive()
+					class="flex w-full min-w-0 cursor-pointer flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-stone-400 transition-colors active:scale-95 {moreIsActive()
 						? 'bg-emerald-50 text-emerald-800'
 						: 'hover:bg-stone-50 hover:text-stone-700'}"
 				>
 					<Ellipsis size={20} strokeWidth={moreIsActive() ? 2.5 : 1.75} />
 					<span class="text-[10px] font-semibold">More</span>
-				</summary>
-				<div class="absolute bottom-16 right-0 w-56 rounded-2xl border border-stone-200 bg-white p-2 shadow-xl">
+				</button>
+				<div class={[!moreOpen && 'hidden', 'absolute bottom-16 right-0 w-56 rounded-2xl border border-stone-200 bg-white p-2 shadow-xl']}>
 					{#each moreLinks as link (link.href)}
 						<a
 							href={resolve(link.href)}
-							onclick={closeMore}
 							aria-current={isActive(link) ? 'page' : undefined}
 							class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold {isActive(link)
 								? 'bg-emerald-50 text-emerald-800'
@@ -154,7 +167,7 @@
 						</a>
 					{/each}
 				</div>
-			</details>
+			</div>
 		</div>
 	</nav>
 {/if}

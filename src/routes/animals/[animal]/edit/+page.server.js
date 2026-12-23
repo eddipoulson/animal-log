@@ -1,12 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getHouseholdRecord, listHousehold, requireEditor } from '$lib/server/household.js';
 import { parseAnimal } from '$lib/server/animals.js';
+import { tankSize } from '$lib/server/tanks.js';
 
 export async function load({ locals, params }) {
 	requireEditor(locals);
 	const [animal, habitats] = await Promise.all([
 		getHouseholdRecord(locals, 'animals', params.animal),
-		listHousehold(locals, 'habitats', { sort: 'name', fields: 'id,name' })
+		listHousehold(locals, 'habitats', { sort: 'name' })
 	]);
 
 	return {
@@ -17,9 +18,10 @@ export async function load({ locals, params }) {
 			dates: animal.dates ?? [],
 			feedEvery: animal.feedEvery,
 			quantity: animal.quantity || 1,
-			habitat: animal.habitat ?? ''
+			habitat: animal.habitat ?? '',
+			juvenile: animal.juvenile
 		},
-		habitats: habitats.map(({ id, name }) => ({ id, name }))
+		habitats: habitats.map((tank) => ({ id: tank.id, name: tank.name, ...tankSize(tank) }))
 	};
 }
 

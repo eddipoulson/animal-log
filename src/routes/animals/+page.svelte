@@ -47,11 +47,11 @@
 		<div>
 			<p class="text-sm font-semibold text-emerald-700">Your collection</p>
 			<h1 class="mt-1 font-lora text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Animals</h1>
-			<p class="mt-1 text-sm text-stone-500">Groups, schedules, and feeding history.</p>
+			<p class="mt-1 text-sm text-stone-500">Schedules and feeding history.</p>
 		</div>
 		{#if data.household.canEdit}
-			<a href={resolve('/animals/add-animal')} class="primary-button shrink-0 px-3 text-xs sm:px-4 sm:text-sm" aria-label="Add animal group">
-				<Plus size={18} /> Add group
+			<a href={resolve('/animals/add-animal')} class="primary-button shrink-0 px-3 text-xs sm:px-4 sm:text-sm" aria-label="Add animal">
+				<Plus size={18} /> Add animal
 			</a>
 		{/if}
 	</header>
@@ -60,10 +60,6 @@
 	{/if}
 	{#if animals.length > 0}
 		<section class="grid gap-3">
-			<div class="flex items-center justify-between">
-				<h2 class="text-xs font-bold uppercase tracking-[0.18em] text-stone-500">Animal groups</h2>
-				<span class="text-sm text-stone-400">{animals.length} {animals.length === 1 ? 'group' : 'groups'}</span>
-			</div>
 			{#each animalSections as section (section.id)}
 				<div class="grid gap-3 lg:grid-cols-2">
 					{#if section.id !== 'unassigned'}
@@ -75,9 +71,6 @@
 					{#each section.animals as animal (animal.id)}
 						<article class="surface p-4 transition-shadow hover:shadow-[0_12px_35px_rgb(28_25_23/0.10)]">
 							<a href={resolve(`/animals/${animal.id}`)} class="group flex min-w-0 items-start gap-3">
-								<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-									<PawPrint size={24} strokeWidth={2} />
-								</div>
 								<div class="min-w-0 flex-1">
 									<div class="flex flex-wrap items-center gap-2">
 										<h3 class="font-lora text-xl font-semibold text-stone-900 group-hover:text-emerald-800">{animal.name}</h3>
@@ -118,7 +111,7 @@
 									{/if}
 								</div>
 								<div class="flex flex-wrap gap-2">
-									<a href={resolve(`/animals/add-food?animalId=${animal.id}`)} class="primary-button">
+									<a href={resolve(`/animals/add-food?animalId=${animal.id}`)} class={isDue(animal) ? 'primary-button' : 'secondary-button'}>
 										<Plus size={16} /> Add feed
 									</a>
 									{#if animal.lastFood}
@@ -145,10 +138,10 @@
 			<div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
 				<PawPrint size={30} />
 			</div>
-			<h2 class="font-lora text-2xl font-semibold">No animal groups yet</h2>
-			<p class="mt-2 max-w-sm text-sm text-stone-500">Create a group for one animal or several of the same kind, then add a schedule and feeding history.</p>
+			<h2 class="font-lora text-2xl font-semibold">No animals yet</h2>
+			<p class="mt-2 max-w-sm text-sm text-stone-500">Add your first animal, then set its feeding schedule and start logging.</p>
 			{#if data.household.canEdit}
-				<a href={resolve('/animals/add-animal')} class="primary-button mt-6"><Plus size={18} /> Add an animal group</a>
+				<a href={resolve('/animals/add-animal')} class="primary-button mt-6"><Plus size={18} /> Add an animal</a>
 			{/if}
 		</section>
 	{/if}

@@ -10,6 +10,7 @@ import {
 } from '$lib/care.js';
 import { getHouseholdRecord, requireEditor } from '$lib/server/household.js';
 import { logFeedings, parseFeeding } from '$lib/server/feedings.js';
+import { parseTankSize, tankSize } from '$lib/server/tanks.js';
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -39,17 +40,17 @@ export async function load({ locals, params }) {
 		tank: {
 			id: tank.id,
 			name: tank.name,
-			kind: tank.kind || 'other',
-			size: tank.size,
+			...tankSize(tank),
 			notes: tank.notes,
 			photo: tank.photo,
 			targets
 		},
-		animals: animals.map(({ id, name, description, quantity, lastFed, lastFood }) => ({
+		animals: animals.map(({ id, name, description, quantity, juvenile, lastFed, lastFood }) => ({
 			id,
 			name,
 			description,
 			quantity: quantity || 1,
+			juvenile,
 			lastFed,
 			lastFood
 		})),
@@ -130,7 +131,7 @@ export const actions = {
 		});
 		const chosen = new Set(formData.getAll('animals').map(String));
 		const animalIds = inTank.map(({ id }) => id).filter((id) => chosen.has(id));
-		if (!animalIds.length) return fail(400, { feedError: 'Select at least one animal group.' });
+		if (!animalIds.length) return fail(400, { feedError: 'Select at least one animal.' });
 
 		const result = await logFeedings(locals.pb, { ...values, animalIds });
 		if (result.duplicates.length) return fail(409, result);
@@ -160,14 +161,14 @@ export const actions = {
 		const formData = await request.formData();
 		const name = String(formData.get('name') ?? '').trim();
 		const kind = String(formData.get('kind') ?? '');
-		const size = String(formData.get('size') ?? '').trim();
+		const { values: size, error } = parseTankSize(formData, locals.household.tempUnit);
 		const photo = formData.get('photo');
 
 		if (!name || name.length > 100) {
 			return fail(400, { editError: 'Enter a tank name of 1–100 characters.' });
 		}
 		if (!Object.hasOwn(TANK_KINDS, kind)) return fail(400, { editError: 'Choose a tank type.' });
-		if (size.length > 100) return fail(400, { editError: 'Keep the size under 100 characters.' });
+		if (error) return fail(400, { editError: error });
 
 		// Ranges for metrics the form didn't show are kept, in case the type is changed back.
 		const targets = { ...(tank.targets ?? {}) };
@@ -184,7 +185,7 @@ export const actions = {
 		const update = {
 			name,
 			kind,
-			size,
+			...size,
 			targets,
 			notes: String(formData.get('notes') ?? '').trim()
 		};

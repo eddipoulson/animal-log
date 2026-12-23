@@ -143,12 +143,10 @@
 
 @layer components {
 	.app-shell {
-		background:
-			radial-gradient(circle at 85% 5%, oklch(0.94 0.06 155 / 55%), transparent 22rem),
-			var(--background);
+		background: oklch(0.972 0.01 140);
 	}
 	.surface {
-		@apply rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_30px_rgb(28_25_23/0.06)];
+		@apply rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgb(28_25_23/0.05)];
 	}
 	.field {
 		@apply w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-base text-stone-900 shadow-sm transition;

@@ -1,6 +1,5 @@
 import { redirect } from '@sveltejs/kit';
 import { REDIRECT_URL } from '$env/static/private';
-import { pb } from '$lib/pocketbase.js';
 import { getSafeReturnPath } from '$lib/server/return-path.js';
 
 export const load = async ({ locals, url }) => {
@@ -9,7 +8,7 @@ export const load = async ({ locals, url }) => {
 		return redirect(303, next);
 	}
 
-	const authMethods = await pb.collection('users').listAuthMethods();
+	const authMethods = await locals.pb.collection('users').listAuthMethods();
 	const fail = url.searchParams.get('fail') === 'true';
 
 	return { providers: authMethods.oauth2.providers, fail, next };

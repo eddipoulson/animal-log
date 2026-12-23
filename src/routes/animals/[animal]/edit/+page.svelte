@@ -1,4 +1,5 @@
 <script>
+	import AnimalFields from '$lib/Animals/AnimalFields.svelte';
 	import ScheduleFields from '$lib/Animals/ScheduleFields.svelte';
 	import { enhance } from '$app/forms';
 
@@ -26,25 +27,7 @@
 				return ({ update }) => update().finally(() => (formLoading = false));
 			}}
 		>
-			<div>
-				<label for="description" class="mb-1.5 block text-sm font-bold text-stone-700">Species or type</label>
-				<input id="description" name="description" value={data.animal.description} type="text" placeholder="Type of animal" class="field" required disabled={formLoading} />
-			</div>
-			<div class="grid gap-4 sm:grid-cols-2">
-				<div>
-					<label for="quantity" class="mb-1.5 block text-sm font-bold text-stone-700">How many?</label>
-					<input id="quantity" name="quantity" type="number" min="1" max="10000" value={data.animal.quantity} class="field" required disabled={formLoading} />
-				</div>
-				<div>
-					<label for="habitat" class="mb-1.5 block text-sm font-bold text-stone-700">Tank or habitat</label>
-					<select id="habitat" name="habitat" class="field" value={data.animal.habitat} disabled={formLoading}>
-						<option value="">No tank assigned</option>
-						{#each data.habitats as habitat (habitat.id)}
-							<option value={habitat.id}>{habitat.name}</option>
-						{/each}
-					</select>
-				</div>
-			</div>
+			<AnimalFields animal={data.animal} habitats={data.habitats} tempUnit={data.household.tempUnit} loading={formLoading} />
 			<ScheduleFields loading={formLoading} selectedDays={data.animal.dates} feedEvery={data.animal.feedEvery} />
 			<button type="submit" class="primary-button w-full" disabled={formLoading}>
 				{formLoading ? 'Saving...' : `Update ${data.animal.name}`}
