@@ -95,87 +95,24 @@ routerAdd(
 	$apis.requireAuth('users')
 );
 
-// Every hour, hand the reminder data to the web app. It works out whose local reminder hour it
-// is and sends the pushes, because PocketBase can't do Web Push encryption itself.
-cronAdd('care-reminders', '0 * * * *', () => {
-	const { setting } = require(`${__hooks}/lib/care.js`);
-	const appUrl = setting('APP_URL').replace(/\/$/, '');
-	const secret = setting('PUSH_SECRET');
-	if (!appUrl || !secret) {
-		// Only worth mentioning if somebody is waiting for a reminder.
-		if ($app.findRecordsByFilter('pushSubscriptions', "id != ''", '', 1, 0).length) {
-			console.warn('Care reminders skipped: set APP_URL and PUSH_SECRET in .env or the environment.');
-		}
-		return;
-	}
-
-	const households = {};
-	const loadHousehold = (id) => {
-		if (households[id]) return households[id];
-		households[id] = {
-			animals: $app
-				.findRecordsByFilter('animals', 'household = {:id}', 'name', 0, 0, { id })
-				.map((animal) => ({
-					name: animal.getString('name'),
-					dates: animal.getStringSlice('dates'),
-					feedEvery: animal.getInt('feedEvery'),
-					lastFed: animal.getString('lastFed')
-				})),
-			tasks: $app
-				.findRecordsByFilter(
-					'tasks',
-					"household = {:id} && completed = false && dueDate != ''",
-					'dueDate',
-					0,
-					0,
-					{ id }
-				)
-				.map((task) => ({
-					title: task.getString('title'),
-					dueDate: task.getString('dueDate'),
-					assignee: task.getString('assignee')
-				}))
-		};
-		return households[id];
-	};
-
-	const subscriptions = $app.findRecordsByFilter('pushSubscriptions', "id != ''", '', 0, 0);
-	if (!subscriptions.length) return;
-	const payload = subscriptions.map((subscription) => {
-		const memberships = $app.findRecordsByFilter('memberships', 'user = {:user}', '', 0, 0, {
-			user: subscription.getString('user')
-		});
-		for (const membership of memberships) loadHousehold(membership.getString('household'));
-		return {
-			id: subscription.id,
-			endpoint: subscription.getString('endpoint'),
-			keys: JSON.parse(subscription.getString('keys') || '{}'),
-			timeZone: subscription.getString('timeZone'),
-			hour: subscription.getInt('hour'),
-			memberships: memberships.map((membership) => ({
-				id: membership.id,
-				household: membership.getString('household')
-			}))
-		};
+// Reminders go out hourly. PocketHost puts idle instances to sleep, which stops cronAdd, so
+// there a scheduled PocketHost webhook calls the route below instead. Running both would send
+// some reminders twice. PH_INSTANCE_URL is set by PocketHost.
+if (!$os.getenv('PH_INSTANCE_URL')) {
+	cronAdd('care-reminders', '0 * * * *', () => {
+		require(`${__hooks}/lib/care.js`).sendReminders($app);
 	});
+}
 
-	const response = $http.send({
-		url: `${appUrl}/api/push/run`,
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
-		body: JSON.stringify({ subscriptions: payload, households }),
-		timeout: 60
-	});
-	if (response.statusCode !== 200) {
-		console.error('Care reminders failed with status', response.statusCode);
-		return;
+routerAdd('GET', '/api/animal-log/reminders/run', (event) => {
+	const care = require(`${__hooks}/lib/care.js`);
+	const secret = care.setting('PUSH_SECRET');
+	const token = event.request.url.query().get('token');
+	if (!secret || !$security.equal(token, secret)) {
+		return event.json(401, { error: 'Unauthorized' });
 	}
-	console.log('Care reminders sent:', response.json.sent);
-	// Browsers retire subscriptions; drop the ones their push service says are gone.
-	for (const id of response.json.expired || []) {
-		const matches = $app.findRecordsByFilter('pushSubscriptions', 'id = {:id}', '', 1, 0, { id });
-		if (matches.length) $app.delete(matches[0]);
-	}
+	const result = care.sendReminders(event.app);
+	return event.json(result.error ? 500 : 200, result);
 });
 
 // A care link must cover at least one animal, so links that only covered this one go with it.

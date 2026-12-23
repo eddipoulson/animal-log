@@ -108,4 +108,88 @@ function setting(name) {
 		: '';
 }
 
+// Hands the reminder data to the web app, which works out whose local reminder hour it is and
+// sends the pushes, because PocketBase can't do Web Push encryption itself.
+function sendReminders(app) {
+	const appUrl = setting('APP_URL').replace(/\/$/, '');
+	const secret = setting('PUSH_SECRET');
+	if (!appUrl || !secret) {
+		// Only worth mentioning if somebody is waiting for a reminder.
+		if (app.findRecordsByFilter('pushSubscriptions', "id != ''", '', 1, 0).length) {
+			console.warn('Care reminders skipped: set APP_URL and PUSH_SECRET in .env or the environment.');
+		}
+		return { error: 'APP_URL and PUSH_SECRET are not set.' };
+	}
+
+	const households = {};
+	const loadHousehold = (id) => {
+		if (households[id]) return households[id];
+		households[id] = {
+			animals: app
+				.findRecordsByFilter('animals', 'household = {:id}', 'name', 0, 0, { id })
+				.map((animal) => ({
+					name: animal.getString('name'),
+					dates: animal.getStringSlice('dates'),
+					feedEvery: animal.getInt('feedEvery'),
+					lastFed: animal.getString('lastFed')
+				})),
+			tasks: app
+				.findRecordsByFilter(
+					'tasks',
+					"household = {:id} && completed = false && dueDate != ''",
+					'dueDate',
+					0,
+					0,
+					{ id }
+				)
+				.map((task) => ({
+					title: task.getString('title'),
+					dueDate: task.getString('dueDate'),
+					assignee: task.getString('assignee')
+				}))
+		};
+		return households[id];
+	};
+
+	const subscriptions = app.findRecordsByFilter('pushSubscriptions', "id != ''", '', 0, 0);
+	if (!subscriptions.length) return { sent: 0 };
+	const payload = subscriptions.map((subscription) => {
+		const memberships = app.findRecordsByFilter('memberships', 'user = {:user}', '', 0, 0, {
+			user: subscription.getString('user')
+		});
+		for (const membership of memberships) loadHousehold(membership.getString('household'));
+		return {
+			id: subscription.id,
+			endpoint: subscription.getString('endpoint'),
+			keys: JSON.parse(subscription.getString('keys') || '{}'),
+			timeZone: subscription.getString('timeZone'),
+			hour: subscription.getInt('hour'),
+			memberships: memberships.map((membership) => ({
+				id: membership.id,
+				household: membership.getString('household')
+			}))
+		};
+	});
+
+	const response = $http.send({
+		url: `${appUrl}/api/push/run`,
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+		body: JSON.stringify({ subscriptions: payload, households }),
+		timeout: 60
+	});
+	if (response.statusCode !== 200) {
+		console.error('Care reminders failed with status', response.statusCode);
+		return { error: `The web app answered with status ${response.statusCode}.` };
+	}
+	console.log('Care reminders sent:', response.json.sent);
+	// Browsers retire subscriptions; drop the ones their push service says are gone.
+	for (const id of response.json.expired || []) {
+		const matches = app.findRecordsByFilter('pushSubscriptions', 'id = {:id}', '', 1, 0, { id });
+		if (matches.length) app.delete(matches[0]);
+	}
+	return { sent: response.json.sent };
+}
+
 module.exports.setting = setting;
+module.exports.sendReminders = sendReminders;

@@ -29,6 +29,22 @@ Push reminders are off until they're configured. `npx web-push generate-vapid-ke
 
 PocketBase calls the web app every hour, and the app notifies devices whose chosen reminder hour it is. Browsers require HTTPS, except on localhost.
 
+## Deploying PocketBase to PocketHost
+
+With the [PocketHost CLI](https://pockethost.io/docs/cli) installed and the project linked (`pockethost link https://<instance>.pockethost.io`):
+
+1. Back up the instance in its PocketBase admin (Settings > Backups) and download the zip.
+2. Add `APP_URL` (the deployed web app) and `PUSH_SECRET` under Secrets in the PocketHost dashboard.
+3. Check the file list, then deploy. A deploy removes instance files that aren't in this project.
+
+   ```sh
+   pockethost deploy --dry-run --no-node-modules -e package.json
+   pockethost deploy --restart --no-node-modules -e package.json
+   ```
+
+4. Add a webhook in the dashboard with the schedule `0 * * * *` and the endpoint `/api/animal-log/reminders/run?token=<PUSH_SECRET>`. PocketHost puts idle instances to sleep, so `cronAdd` can't be relied on there.
+5. Deploy the web app straight after. It needs the new collections, and the old version can't add animals once they exist.
+
 ## Features to come
 
 - Real progress
