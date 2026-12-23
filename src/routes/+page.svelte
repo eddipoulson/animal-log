@@ -11,25 +11,29 @@
 		PanelsTopLeft,
 		PawPrint,
 		Plus,
+		TriangleAlert,
 		Utensils,
 		UtensilsCrossed
 	} from 'lucide-svelte';
-	import { formatDateOnly, formatDateTime, getDayOfWeek, localDateKey } from '$lib/dates.js';
+	import { feedingStatus } from '$lib/care.js';
+	import { formatDateOnly, formatDateTime, localDateKey } from '$lib/dates.js';
 
 	let { data } = $props();
 	let todayLabel = $state('');
 	let greeting = $state('Good day');
 	let todayKey = $state('');
-	let todayName = $state('');
 
 	let animalCount = $derived(data.animals.reduce((count, animal) => count + animal.quantity, 0));
 	let tankCount = $derived(new Set(data.animals.map((animal) => animal.habitatId).filter(Boolean)).size);
-	let scheduledAnimals = $derived(data.animals.filter((animal) => animal.dates.includes(todayName)));
-	let groupsToFeedToday = $derived(
-		scheduledAnimals.filter(
-			(animal) => !animal.lastFed || !todayKey || localDateKey(animal.lastFed) !== todayKey
-		).length
+	let scheduledAnimals = $derived(
+		data.animals
+			.map((animal) => ({
+				...animal,
+				...feedingStatus(animal, animal.lastFed ? localDateKey(animal.lastFed) : '', todayKey)
+			}))
+			.filter((animal) => animal.scheduled)
 	);
+	let groupsToFeedToday = $derived(scheduledAnimals.filter((animal) => animal.due).length);
 	let upcomingTasks = $derived(
 		[...data.tasks]
 			.sort((a, b) => {
@@ -61,7 +65,6 @@
 			day: 'numeric'
 		});
 		todayKey = localDateKey(now);
-		todayName = getDayOfWeek(now);
 	});
 </script>
 
@@ -78,18 +81,27 @@
 				{greeting}, {$page.data.user.name?.split(' ')[0] || 'friend'}.
 			</h1>
 			<p class="mt-2 text-sm text-stone-500">
-				Your care overview{#if tankCount} · {tankCount} {tankCount === 1 ? 'tank' : 'tanks'}{/if}
+				Your care overview{#if tankCount}&nbsp;· {tankCount} {tankCount === 1 ? 'tank' : 'tanks'}{/if}
 			</p>
 		</div>
 		<div class="grid grid-cols-2 gap-2 sm:flex">
 			<a href={resolve('/animals/add-food')} class="primary-button">
 				<UtensilsCrossed size={17} /> Log feeding
 			</a>
-			<a href={resolve('/animals/add-animal')} class="secondary-button">
-				<Plus size={17} /> Add group
-			</a>
+			{#if data.household.canEdit}
+				<a href={resolve('/animals/add-animal')} class="secondary-button">
+					<Plus size={17} /> Add group
+				</a>
+			{/if}
 		</div>
 	</header>
+
+	{#if data.lowStock.length}
+		<a href={resolve('/animals/inventory')} class="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+			<TriangleAlert size={18} class="shrink-0 text-amber-700" />
+			<span><strong>Running low:</strong> {data.lowStock.map((item) => `${item.name} (${item.quantity}${item.unit ? ` ${item.unit}` : ''} left)`).join(', ')}</span>
+		</a>
+	{/if}
 
 	<section class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Animal care summary">
 		<a href={resolve('/animals')} class="surface flex min-h-28 flex-col justify-between p-4 transition hover:-translate-y-0.5">
@@ -118,7 +130,7 @@
 			<span>
 				<strong class="block text-2xl font-bold text-stone-900">{data.tasks.length}</strong>
 				<span class="text-xs font-semibold text-stone-500">
-					Open tasks{#if dueTaskCount} · {dueTaskCount} due{/if}
+					Open tasks{#if dueTaskCount}&nbsp;· {dueTaskCount} due{/if}
 				</span>
 			</span>
 		</a>
@@ -143,20 +155,16 @@
 							<div class="min-w-0 flex-1">
 								<h3 class="truncate font-bold text-stone-900">{animal.name}</h3>
 								<p class="truncate text-sm text-stone-500">
-									{#if animal.habitatName}{animal.habitatName} · {/if}
+									{#if animal.habitatName}{animal.habitatName} ·&nbsp;{/if}
 									{animal.quantity > 1 ? `${animal.quantity} animals` : '1 animal'}
-									· {animal.lastFed && todayKey && localDateKey(animal.lastFed) === todayKey
-										? `Fed ${formatDateTime(animal.lastFed)}`
-										: 'Due today'}
+									· {animal.due ? 'Due today' : `Fed ${formatDateTime(animal.lastFed)}`}
 								</p>
 							</div>
 							<a
-								href={resolve(`/animals/add-food?animal=${encodeURIComponent(animal.name)}`)}
+								href={resolve(`/animals/add-food?animalId=${animal.id}`)}
 								class="secondary-button min-h-10 shrink-0 px-3 text-xs"
 							>
-								<Plus size={15} /> {animal.lastFed && todayKey && localDateKey(animal.lastFed) === todayKey
-									? 'Feed again'
-									: 'Feed'}
+								<Plus size={15} /> {animal.due ? 'Feed' : 'Feed again'}
 							</a>
 						</div>
 					{/each}
@@ -189,7 +197,7 @@
 								<h3 class="font-semibold text-stone-900">{task.title}</h3>
 								<p class="mt-0.5 text-xs {task.dueDate && task.dueDate.slice(0, 10) < todayKey ? 'font-bold text-red-600' : 'text-stone-500'}">
 									{taskStatus(task)}
-									{#if task.animalName} · {task.habitatName ? `${task.habitatName} · ` : ''}{task.animalName}{/if}
+									{#if task.habitatName}&nbsp;· {task.habitatName}{/if}{#if task.animalName}&nbsp;· {task.animalName}{/if}{#if task.assigneeName}&nbsp;· {task.assigneeName}{/if}
 								</p>
 							</div>
 						</div>
@@ -223,10 +231,10 @@
 					<div class="flex min-w-0 items-start gap-3 px-4 py-3.5 sm:px-5">
 						<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Utensils size={17} /></span>
 						<div class="min-w-0">
-							<p class="truncate font-bold text-stone-900">{feeding.food}</p>
+							<p class="truncate font-bold text-stone-900">{feeding.food}{#if feeding.amount}&nbsp;· {feeding.amount}{/if}{#if feeding.refused}&nbsp;(refused){/if}</p>
 							<p class="truncate text-sm text-stone-600">{feeding.animalName}</p>
 							<p class="mt-0.5 truncate text-xs text-stone-400">
-								{#if feeding.habitatName}{feeding.habitatName} · {/if}{formatDateTime(feeding.fed)}{#if feeding.fedBy} · {feeding.fedBy}{/if}
+								{#if feeding.habitatName}{feeding.habitatName} ·&nbsp;{/if}{formatDateTime(feeding.fed)}{#if feeding.fedBy}&nbsp;· {feeding.fedBy}{/if}
 							</p>
 						</div>
 					</div>
@@ -242,7 +250,7 @@
 		{/if}
 	</section>
 
-	{#if data.animals.length === 0}
+	{#if data.animals.length === 0 && data.household.canEdit}
 		<section class="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/60 p-5 text-center sm:p-8">
 			<PawPrint size={28} class="mx-auto text-emerald-700" />
 			<h2 class="mt-3 font-lora text-xl font-semibold text-stone-900">Start your animal log</h2>

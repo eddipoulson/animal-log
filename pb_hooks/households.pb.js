@@ -1,0 +1,172 @@
+/// <reference path="../pb_data/types.d.ts" />
+
+// Gives a user their first household. Safe to call repeatedly.
+routerAdd(
+	'POST',
+	'/api/animal-log/household/ensure',
+	(event) => {
+		event.app.runInTransaction((tx) => {
+			const existing = tx.findRecordsByFilter('memberships', 'user = {:user}', '', 1, 0, {
+				user: event.auth.id
+			});
+			if (existing.length) return;
+
+			const name = event.auth.getString('name').trim().slice(0, 80);
+			const household = new Record(tx.findCollectionByNameOrId('households'));
+			household.set('name', name ? `${name}'s household` : 'My household');
+			household.set('tempUnit', 'F');
+			tx.save(household);
+
+			const membership = new Record(tx.findCollectionByNameOrId('memberships'));
+			membership.set('household', household.id);
+			membership.set('user', event.auth.id);
+			membership.set('role', 'owner');
+			membership.set('name', name);
+			tx.save(membership);
+		});
+		return event.json(200, { success: true });
+	},
+	$apis.requireAuth('users')
+);
+
+routerAdd(
+	'POST',
+	'/api/animal-log/household/invite',
+	(event) => {
+		const care = require(`${__hooks}/lib/care.js`);
+		const body = event.requestInfo().body || {};
+		const role = String(body.role || '');
+		if (!['owner', 'member', 'feeder'].includes(role)) {
+			return event.json(400, { error: 'Choose a role.' });
+		}
+		const membership = care.membershipFor(event.app, event.auth.id, String(body.household || ''));
+		if (!membership || membership.getString('role') !== 'owner') {
+			return event.json(403, { error: 'Only household owners can invite people.' });
+		}
+
+		const token = $security.randomString(48);
+		const invite = new Record(event.app.findCollectionByNameOrId('householdInvites'));
+		invite.set('household', membership.getString('household'));
+		invite.set('role', role);
+		invite.set('tokenHash', $security.sha256(token));
+		invite.set('expiresAt', new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());
+		event.app.save(invite);
+		return event.json(200, { token: token });
+	},
+	$apis.requireAuth('users')
+);
+
+// Without `accept`, only describes the invite. With it, joins and uses the invite up.
+routerAdd(
+	'POST',
+	'/api/animal-log/household/join',
+	(event) => {
+		const care = require(`${__hooks}/lib/care.js`);
+		const body = event.requestInfo().body || {};
+		let status = 404;
+		let result = { error: 'This invite has expired or was already used.' };
+
+		event.app.runInTransaction((tx) => {
+			const invite = care.first(tx, 'householdInvites', 'tokenHash = {:hash}', {
+				hash: $security.sha256(String(body.token || ''))
+			});
+			if (!invite || Date.parse(invite.getString('expiresAt')) <= Date.now()) return;
+
+			const household = tx.findRecordById('households', invite.getString('household'));
+			const existing = care.membershipFor(tx, event.auth.id, household.id);
+			status = 200;
+			result = {
+				household: household.id,
+				name: household.getString('name'),
+				role: invite.getString('role'),
+				alreadyMember: !!existing
+			};
+			// Someone who already belongs shouldn't burn an invite meant for somebody else.
+			if (body.accept !== true || existing) return;
+
+			const name = String(body.name || '')
+				.trim()
+				.slice(0, 100);
+			if (!name) {
+				status = 400;
+				result = { error: 'Enter the name your household will see.' };
+				return;
+			}
+			const membership = new Record(tx.findCollectionByNameOrId('memberships'));
+			membership.set('household', household.id);
+			membership.set('user', event.auth.id);
+			membership.set('role', invite.getString('role'));
+			membership.set('name', name);
+			tx.save(membership);
+			tx.delete(invite);
+		});
+		return event.json(status, result);
+	},
+	$apis.requireAuth('users')
+);
+
+// Owners change roles and remove people. Anyone can rename themselves or leave.
+routerAdd(
+	'POST',
+	'/api/animal-log/household/member',
+	(event) => {
+		const care = require(`${__hooks}/lib/care.js`);
+		const body = event.requestInfo().body || {};
+		let status = 200;
+		let result = { success: true };
+		const refuse = (code, error) => {
+			status = code;
+			result = { error: error };
+		};
+
+		event.app.runInTransaction((tx) => {
+			const target = care.first(tx, 'memberships', 'id = {:id}', { id: String(body.id || '') });
+			const actor = target && care.membershipFor(tx, event.auth.id, target.getString('household'));
+			if (!actor) return refuse(404, 'Member not found.');
+			const isOwner = actor.getString('role') === 'owner';
+			const isSelf = actor.id === target.id;
+
+			if (body.action === 'rename') {
+				const name = String(body.name || '').trim();
+				if (!isSelf) return refuse(403, 'You can only change your own name.');
+				if (!name || name.length > 100) return refuse(400, 'Enter a name of 1–100 characters.');
+				target.set('name', name);
+				tx.save(target);
+				return;
+			}
+
+			if (!['role', 'remove'].includes(body.action)) return refuse(400, 'Unsupported action.');
+			if (!isOwner && !(isSelf && body.action === 'remove')) {
+				return refuse(403, 'Only household owners can do that.');
+			}
+			if (body.action === 'role' && !['owner', 'member', 'feeder'].includes(body.role)) {
+				return refuse(400, 'Choose a role.');
+			}
+			const losesOwner =
+				target.getString('role') === 'owner' && (body.action === 'remove' || body.role !== 'owner');
+			if (losesOwner) {
+				const owners = tx.findRecordsByFilter(
+					'memberships',
+					"household = {:household} && role = 'owner'",
+					'',
+					2,
+					0,
+					{ household: target.getString('household') }
+				);
+				if (owners.length < 2) {
+					return refuse(
+						400,
+						'A household needs at least one owner. Make someone else an owner first.'
+					);
+				}
+			}
+			if (body.action === 'remove') tx.delete(target);
+			else {
+				target.set('role', body.role);
+				tx.save(target);
+			}
+		});
+		return event.json(status, result);
+	},
+	$apis.requireAuth('users')
+);

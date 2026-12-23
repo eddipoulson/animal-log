@@ -5,10 +5,12 @@
 		ChevronDown,
 		Ellipsis,
 		Home,
+		Package,
 		PanelsTopLeft,
 		PawPrint,
 		QrCode,
 		Share2,
+		Users,
 		UtensilsCrossed
 	} from 'lucide-svelte';
 	import { resolve } from '$app/paths';
@@ -19,11 +21,16 @@
 		{ href: '/animals/tasks', label: 'Tasks', icon: Activity },
 		{ href: '/animals/add-food', label: 'Feed', icon: UtensilsCrossed }
 	];
-	const moreLinks = [
+	const allMoreLinks = [
 		{ href: '/animals/tanks', label: 'Tanks', icon: PanelsTopLeft },
-		{ href: '/animals/share', label: 'Share care', icon: Share2 },
-		{ href: '/animals/add-food/scan', label: 'Scan to feed', icon: QrCode }
+		{ href: '/animals/inventory', label: 'Food stock', icon: Package },
+		{ href: '/animals/share', label: 'Share care', icon: Share2, editorOnly: true },
+		{ href: '/animals/add-food/scan', label: 'Scan to feed', icon: QrCode },
+		{ href: '/animals/household', label: 'Household', icon: Users }
 	];
+	let moreLinks = $derived(
+		allMoreLinks.filter((link) => !link.editorOnly || $page.data.household?.canEdit)
+	);
 
 	function isActive(link) {
 		const path = $page.url.pathname;

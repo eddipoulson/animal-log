@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { REDIRECT_URL } from '$env/static/private';
+import { getSafeReturnPath } from '$lib/server/return-path.js';
 
 export const GET = async ({ locals, url, cookies }) => {
 	const provider = JSON.parse(cookies.get('provider') || '{}');
@@ -19,8 +20,9 @@ export const GET = async ({ locals, url, cookies }) => {
 			);
 	} catch (error) {
 		console.error(error);
-		return redirect(303, '/login?fail=true');
+		const next = getSafeReturnPath(provider.next, url.origin);
+		return redirect(303, `/login?fail=true&next=${encodeURIComponent(next)}`);
 	}
 
-	throw redirect(303, '/');
+	throw redirect(303, getSafeReturnPath(provider.next, url.origin));
 };

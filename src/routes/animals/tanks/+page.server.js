@@ -1,28 +1,23 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { TANK_KINDS } from '$lib/care.js';
+import { listHousehold, requireEditor } from '$lib/server/household.js';
 
 export async function load({ locals }) {
-	const owner = locals.pb.authStore.model.id;
 	const [habitats, animals] = await Promise.all([
-		locals.pb.collection('habitats').getFullList({
-			filter: `owner="${owner}"`,
-			sort: 'name'
-		}),
-		locals.pb.collection('animals').getFullList({
-			filter: `owner="${owner}"`,
-			fields: 'id,name,habitat'
-		})
+		listHousehold(locals, 'habitats', { sort: 'name' }),
+		listHousehold(locals, 'animals', { fields: 'id,habitat' })
 	]);
 
-	const counts = animals.reduce((result, animal) => {
-		if (animal.habitat) result[animal.habitat] = (result[animal.habitat] ?? 0) + 1;
-		return result;
-	}, {});
+	const counts = {};
+	for (const { habitat } of animals) if (habitat) counts[habitat] = (counts[habitat] ?? 0) + 1;
 
 	return {
 		habitats: habitats.map((habitat) => ({
 			id: habitat.id,
 			name: habitat.name,
-			notes: habitat.notes,
+			kind: habitat.kind,
+			size: habitat.size,
+			photo: habitat.photo,
 			groupCount: counts[habitat.id] ?? 0
 		}))
 	};
@@ -30,52 +25,24 @@ export async function load({ locals }) {
 
 export const actions = {
 	add: async ({ locals, request }) => {
-		const owner = locals.pb.authStore.model.id;
+		requireEditor(locals);
 		const formData = await request.formData();
 		const name = String(formData.get('name') ?? '').trim();
+		const kind = String(formData.get('kind') ?? '');
+		const size = String(formData.get('size') ?? '').trim();
 		if (!name || name.length > 100) {
 			return fail(400, { error: 'Enter a tank name of 1–100 characters.' });
 		}
+		if (!Object.hasOwn(TANK_KINDS, kind)) return fail(400, { error: 'Choose a tank type.' });
+		if (size.length > 100) return fail(400, { error: 'Keep the size under 100 characters.' });
 
-		await locals.pb.collection('habitats').create({
+		const habitat = await locals.pb.collection('habitats').create({
 			name,
-			owner,
-			notes: String(formData.get('notes') ?? '').trim()
+			kind,
+			size,
+			owner: locals.pb.authStore.record.id,
+			household: locals.household.id
 		});
-		throw redirect(303, '/animals/tanks');
-	},
-	rename: async ({ locals, request }) => {
-		const owner = locals.pb.authStore.model.id;
-		const formData = await request.formData();
-		const id = String(formData.get('id') ?? '');
-		const name = String(formData.get('name') ?? '').trim();
-		if (!id || !name || name.length > 100) {
-			return fail(400, { error: 'Enter a valid tank name.' });
-		}
-
-		const habitat = await locals.pb
-			.collection('habitats')
-			.getFirstListItem(`id="${id}" && owner="${owner}"`);
-		await locals.pb.collection('habitats').update(habitat.id, { name });
-		throw redirect(303, '/animals/tanks');
-	},
-	remove: async ({ locals, request }) => {
-		const owner = locals.pb.authStore.model.id;
-		const formData = await request.formData();
-		const id = String(formData.get('id') ?? '');
-		if (!id) return fail(400, { error: 'Tank not found.' });
-
-		const habitat = await locals.pb
-			.collection('habitats')
-			.getFirstListItem(`id="${id}" && owner="${owner}"`);
-		const groups = await locals.pb.collection('animals').getFullList({
-			filter: `habitat="${habitat.id}" && owner="${owner}"`,
-			fields: 'id'
-		});
-		for (const group of groups) {
-			await locals.pb.collection('animals').update(group.id, { habitat: '' });
-		}
-		await locals.pb.collection('habitats').delete(habitat.id);
-		throw redirect(303, '/animals/tanks');
+		throw redirect(303, `/animals/tanks/${habitat.id}`);
 	}
 };

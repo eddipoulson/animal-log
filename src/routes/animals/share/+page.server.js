@@ -1,18 +1,16 @@
 import { fail, redirect } from '@sveltejs/kit';
+import {
+	callCareApi,
+	getHouseholdRecord,
+	listHousehold,
+	requireEditor
+} from '$lib/server/household.js';
 
 export async function load({ locals }) {
-	const owner = locals.pb.authStore.model.id;
+	requireEditor(locals);
 	const [animals, shares] = await Promise.all([
-		locals.pb.collection('animals').getFullList({
-			filter: `owner="${owner}"`,
-			sort: 'name',
-			expand: 'habitat'
-		}),
-		locals.pb.collection('careShares').getFullList({
-			filter: `owner="${owner}"`,
-			sort: '-created',
-			fields: 'id,expiresAt,revoked,permission,sharedAnimals,created'
-		})
+		listHousehold(locals, 'animals', { sort: 'name', expand: 'habitat' }),
+		listHousehold(locals, 'careShares', { sort: '-created' })
 	]);
 
 	const animalNames = new Map(animals.map((animal) => [animal.id, animal.name]));
@@ -37,7 +35,7 @@ export async function load({ locals }) {
 
 export const actions = {
 	create: async ({ locals, request, url }) => {
-		const owner = locals.pb.authStore.model.id;
+		requireEditor(locals);
 		const formData = await request.formData();
 		const groupIds = [...new Set(formData.getAll('animals').map(String))];
 		const permission = String(formData.get('permission') ?? '');
@@ -49,34 +47,23 @@ export const actions = {
 			return fail(400, { error: 'Choose a valid link permission.' });
 		}
 
-		const ownedGroups = await locals.pb.collection('animals').getFullList({
-			filter: `owner="${owner}"`,
-			fields: 'id'
+		// PocketBase checks that every group belongs to this household.
+		const result = await callCareApi(locals.pb, 'vacation-share/create', {
+			household: locals.household.id,
+			groupIds,
+			permission
 		});
-		const ownedIds = new Set(ownedGroups.map((group) => group.id));
-		if (groupIds.some((id) => !ownedIds.has(id))) {
-			return fail(400, { error: 'Choose only animal groups in your account.' });
-		}
-
-		const { token } = await locals.pb.send('/api/animal-log/vacation-share/create', {
-			method: 'POST',
-			body: { groupIds, permission }
-		});
+		if (result.error) return fail(result.status, { error: result.error });
 
 		return {
-			shareUrl: new URL(`/share/${token}`, url.origin).toString(),
+			shareUrl: new URL(`/share/${result.token}`, url.origin).toString(),
 			success: true
 		};
 	},
 	revoke: async ({ locals, request }) => {
-		const owner = locals.pb.authStore.model.id;
+		requireEditor(locals);
 		const formData = await request.formData();
-		const id = String(formData.get('id') ?? '');
-		if (!/^[a-z0-9]{15}$/.test(id)) return fail(400, { error: 'Share link not found.' });
-
-		const share = await locals.pb
-			.collection('careShares')
-			.getFirstListItem(`id="${id}" && owner="${owner}"`);
+		const share = await getHouseholdRecord(locals, 'careShares', formData.get('id'));
 		await locals.pb.collection('careShares').update(share.id, { revoked: true });
 		throw redirect(303, '/animals/share');
 	}

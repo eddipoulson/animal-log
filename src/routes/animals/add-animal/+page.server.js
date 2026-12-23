@@ -1,49 +1,28 @@
 import { fail, redirect } from '@sveltejs/kit';
-
-const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import { getHouseholdRecord, listHousehold, requireEditor } from '$lib/server/household.js';
+import { parseAnimal } from '$lib/server/animals.js';
 
 export async function load({ locals }) {
-	const owner = locals.pb.authStore.model.id;
-	const habitats = await locals.pb.collection('habitats').getFullList({
-		filter: `owner="${owner}"`,
-		sort: 'name',
-		fields: 'id,name'
-	});
-
+	requireEditor(locals);
+	const habitats = await listHousehold(locals, 'habitats', { sort: 'name', fields: 'id,name' });
 	return { habitats: habitats.map(({ id, name }) => ({ id, name })) };
 }
 
 export const actions = {
 	add: async ({ locals, request }) => {
+		requireEditor(locals);
 		const formData = await request.formData();
-		const id = locals.pb.authStore.model.id;
 		const name = String(formData.get('name') ?? '').trim();
-		const description = String(formData.get('description') ?? '').trim();
-		const habitat = String(formData.get('habitat') ?? '');
-		const quantity = Number(formData.get('quantity') || 1);
-		const dates = daysOfWeek.filter((day) => formData.getAll(day).includes(day));
-
-		if (!name || !description || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
-			return fail(400, { error: 'Enter a name, type, and whole-number quantity between 1 and 10,000.' });
-		}
-		if (habitat) {
-			try {
-				await locals.pb.collection('habitats').getFirstListItem(
-					`id="${habitat}" && owner="${id}"`
-				);
-			} catch (error) {
-				if (error?.status === 404) return fail(400, { error: 'Choose one of your tanks.' });
-				throw error;
-			}
-		}
+		if (!name) return fail(400, { error: 'Enter a name.' });
+		const { values, error } = parseAnimal(formData);
+		if (error) return fail(400, { error });
+		if (values.habitat) await getHouseholdRecord(locals, 'habitats', values.habitat);
 
 		await locals.pb.collection('animals').create({
+			...values,
 			name,
-			owner: id,
-			description,
-			dates,
-			habitat,
-			quantity
+			owner: locals.pb.authStore.record.id,
+			household: locals.household.id
 		});
 
 		throw redirect(303, '/animals');

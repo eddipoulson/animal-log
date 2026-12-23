@@ -30,6 +30,7 @@ export const actions = {
 			animalId: String(formData.get('animalId') ?? ''),
 			taskId: String(formData.get('taskId') ?? ''),
 			food: String(formData.get('food') ?? ''),
+			confirm: String(formData.get('confirm') ?? ''),
 			visitorName: String(formData.get('visitorName') ?? '')
 		};
 		const response = await fetch(shareEndpoint, {
@@ -41,7 +42,11 @@ export const actions = {
 			body: JSON.stringify(payload)
 		});
 		const result = await response.json();
-		if (!response.ok) return fail(response.status, { error: result.error || 'Could not save this care log.' });
+		if (response.status === 409 && result.duplicate) {
+			return fail(409, { duplicate: result.duplicate, food: payload.food });
+		}
+		if (!response.ok)
+			return fail(response.status, { error: result.error || 'Could not save this care log.' });
 
 		throw redirect(303, `/share/${params.token}?saved=1`);
 	}

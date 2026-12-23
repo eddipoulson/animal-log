@@ -5,25 +5,35 @@ routerAdd(
 		const body = event.requestInfo().body || {};
 		const groupIds = Array.isArray(body.groupIds) ? [...new Set(body.groupIds)] : [];
 		const permission = String(body.permission || '');
-		if (!groupIds.length || groupIds.length > 100 || groupIds.some((id) => !/^[a-z0-9]{15}$/.test(id))) {
+		if (
+			!groupIds.length ||
+			groupIds.length > 100 ||
+			groupIds.some((id) => !/^[a-z0-9]{15}$/.test(id))
+		) {
 			return event.json(400, { error: 'Choose valid animal groups.' });
 		}
 		if (!['feeding_and_tasks', 'feeding_only', 'view_only'].includes(permission)) {
 			return event.json(400, { error: 'Choose a valid link permission.' });
 		}
 
-		const ownerId = event.auth.id;
+		const care = require(`${__hooks}/lib/care.js`);
+		const membership = care.membershipFor(event.app, event.auth.id, String(body.household || ''));
+		if (!membership || membership.getString('role') === 'feeder') {
+			return event.json(403, { error: 'You can’t create care links for this household.' });
+		}
+		const householdId = membership.getString('household');
 		const groups = event.app
 			.findRecordsByIds('animals', groupIds)
-			.filter((animal) => animal.getString('owner') === ownerId);
+			.filter((animal) => animal.getString('household') === householdId);
 		if (groups.length !== groupIds.length) {
-			return event.json(400, { error: 'Choose only animal groups in your account.' });
+			return event.json(400, { error: 'Choose only animal groups in your household.' });
 		}
 
 		const token = $security.randomString(48);
 		const share = new Record(event.app.findCollectionByNameOrId('careShares'));
 		share.set('tokenHash', $security.sha256(token));
-		share.set('owner', ownerId);
+		share.set('owner', event.auth.id);
+		share.set('household', householdId);
 		share.set('sharedAnimals', groupIds);
 		share.set('expiresAt', new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());
 		share.set('permission', permission);
@@ -32,7 +42,7 @@ routerAdd(
 
 		return event.json(200, { token: token });
 	},
-	$apis.requireAuth()
+	$apis.requireAuth('users')
 );
 
 routerAdd('GET', '/api/animal-log/vacation-share', (event) => {
@@ -41,14 +51,9 @@ routerAdd('GET', '/api/animal-log/vacation-share', (event) => {
 		return event.json(404, { error: 'Care link not found.' });
 	}
 
-	const matches = event.app.findRecordsByFilter(
-		'careShares',
-		'tokenHash = {:hash}',
-		'',
-		1,
-		0,
-		{ hash: $security.sha256(token) }
-	);
+	const matches = event.app.findRecordsByFilter('careShares', 'tokenHash = {:hash}', '', 1, 0, {
+		hash: $security.sha256(token)
+	});
 	if (!matches.length) return event.json(404, { error: 'Care link not found.' });
 
 	const share = matches[0];
@@ -56,10 +61,10 @@ routerAdd('GET', '/api/animal-log/vacation-share', (event) => {
 		return event.json(410, { error: 'This care link has expired or was revoked.' });
 	}
 
-	const ownerId = share.getString('owner');
+	const householdId = share.getString('household');
 	const groups = event.app
 		.findRecordsByIds('animals', share.getStringSlice('sharedAnimals'))
-		.filter((animal) => animal.getString('owner') === ownerId);
+		.filter((animal) => animal.getString('household') === householdId);
 	const permission = share.getString('permission');
 	const publicGroups = groups.map((animal) => {
 		const id = animal.id;
@@ -67,28 +72,23 @@ routerAdd('GET', '/api/animal-log/vacation-share', (event) => {
 		const habitats = habitatId
 			? event.app.findRecordsByFilter(
 					'habitats',
-					'id = {:id} && owner = {:owner}',
+					'id = {:id} && household = {:household}',
 					'',
 					1,
 					0,
-					{ id: habitatId, owner: ownerId }
+					{ id: habitatId, household: householdId }
 				)
 			: [];
-		const feedings = event.app.findRecordsByFilter(
-			'feedings',
-			'animal = {:animal}',
-			'-fed',
-			5,
-			0,
-			{ animal: id }
-		);
+		const feedings = event.app.findRecordsByFilter('feedings', 'animal = {:animal}', '-fed', 5, 0, {
+			animal: id
+		});
 		const tasks = event.app.findRecordsByFilter(
 			'tasks',
-			'animal = {:animal} && owner = {:owner}',
+			'animal = {:animal} && household = {:household}',
 			'completed,dueDate,title',
 			50,
 			0,
-			{ animal: id, owner: ownerId }
+			{ animal: id, household: householdId }
 		);
 
 		return {
@@ -97,11 +97,13 @@ routerAdd('GET', '/api/animal-log/vacation-share', (event) => {
 			description: animal.getString('description'),
 			quantity: animal.getInt('quantity') || 1,
 			dates: animal.getStringSlice('dates'),
+			feedEvery: animal.getInt('feedEvery'),
 			habitatName: habitats.length ? habitats[0].getString('name') : '',
 			feedings: feedings.map((feeding) => ({
 				food: feeding.getString('food'),
 				fed: feeding.getString('fed'),
-				fedBy: feeding.getString('fedBy')
+				fedBy: feeding.getString('fedBy'),
+				refused: feeding.getBool('refused')
 			})),
 			tasks: tasks.map((task) => ({
 				id: task.id,
@@ -130,14 +132,9 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 		return event.json(404, { error: 'Care link not found.' });
 	}
 
-	const matches = event.app.findRecordsByFilter(
-		'careShares',
-		'tokenHash = {:hash}',
-		'',
-		1,
-		0,
-		{ hash: $security.sha256(token) }
-	);
+	const matches = event.app.findRecordsByFilter('careShares', 'tokenHash = {:hash}', '', 1, 0, {
+		hash: $security.sha256(token)
+	});
 	if (!matches.length) return event.json(404, { error: 'Care link not found.' });
 
 	const share = matches[0];
@@ -146,13 +143,15 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 	}
 
 	const body = event.requestInfo().body || {};
-	const visitorName = String(body.visitorName || '').trim().slice(0, 100);
+	const visitorName = String(body.visitorName || '')
+		.trim()
+		.slice(0, 100);
 	if (!visitorName) return event.json(400, { error: 'Enter your name before logging care.' });
 
-	const ownerId = share.getString('owner');
+	const householdId = share.getString('household');
 	const groups = event.app
 		.findRecordsByIds('animals', share.getStringSlice('sharedAnimals'))
-		.filter((animal) => animal.getString('owner') === ownerId);
+		.filter((animal) => animal.getString('household') === householdId);
 	const group = groups.find((animal) => animal.id === body.animalId);
 	if (!group) return event.json(404, { error: 'That animal group is not included in this link.' });
 
@@ -164,27 +163,38 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 			return event.json(400, { error: 'Enter what you fed (up to 200 characters).' });
 		}
 
-		const now = new Date().toISOString();
-		event.app.runInTransaction((txApp) => {
-			const feeding = new Record(txApp.findCollectionByNameOrId('feedings'));
-			feeding.set('animal', group.id);
-			feeding.set('food', food);
-			feeding.set('fed', now);
-			feeding.set('fedBy', visitorName);
-			txApp.save(feeding);
-
-			const animal = txApp.findRecordById('animals', group.id);
-			const latestFeedings = txApp.findRecordsByFilter(
+		// Matches the 4-hour check household members get in src/lib/server/feedings.js.
+		if (body.confirm !== group.id) {
+			const since = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString().replace('T', ' ');
+			const recent = event.app.findRecordsByFilter(
 				'feedings',
-				'animal = {:animal}',
+				'animal = {:animal} && refused = false && fed >= {:since}',
 				'-fed',
 				1,
 				0,
-				{ animal: group.id }
+				{ animal: group.id, since: since }
 			);
-			animal.set('lastFed', latestFeedings.length ? latestFeedings[0].getString('fed') : '');
-			txApp.save(animal);
-		});
+			if (recent.length) {
+				return event.json(409, {
+					error: 'This group was already fed recently.',
+					duplicate: {
+						animal: group.id,
+						animalName: group.getString('name'),
+						food: recent[0].getString('food'),
+						fed: recent[0].getString('fed'),
+						fedBy: recent[0].getString('fedBy')
+					}
+				});
+			}
+		}
+
+		// The feedings hook updates the animal's last-fed summary.
+		const feeding = new Record(event.app.findCollectionByNameOrId('feedings'));
+		feeding.set('animal', group.id);
+		feeding.set('food', food);
+		feeding.set('fed', new Date().toISOString());
+		feeding.set('fedBy', visitorName);
+		event.app.save(feeding);
 
 		return event.json(200, { success: true });
 	}
@@ -199,21 +209,16 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 
 		const tasks = event.app.findRecordsByFilter(
 			'tasks',
-			'id = {:id} && animal = {:animal} && owner = {:owner}',
+			'id = {:id} && animal = {:animal} && household = {:household}',
 			'',
 			1,
 			0,
-			{ id: body.taskId, animal: group.id, owner: ownerId }
+			{ id: body.taskId, animal: group.id, household: householdId }
 		);
 		if (!tasks.length) return event.json(404, { error: 'Care task not found.' });
 
-		const task = tasks[0];
-		if (!task.getBool('completed')) {
-			task.set('completed', true);
-			task.set('completedBy', visitorName);
-			task.set('completedAt', new Date().toISOString());
-			event.app.save(task);
-		}
+		const care = require(`${__hooks}/lib/care.js`);
+		care.setTaskCompleted(event.app, tasks[0].id, true, visitorName);
 
 		return event.json(200, { success: true });
 	}

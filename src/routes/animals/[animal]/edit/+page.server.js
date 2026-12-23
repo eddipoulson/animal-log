@@ -1,16 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
-
-const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import { getHouseholdRecord, listHousehold, requireEditor } from '$lib/server/household.js';
+import { parseAnimal } from '$lib/server/animals.js';
 
 export async function load({ locals, params }) {
-	const owner = locals.pb.authStore.model.id;
+	requireEditor(locals);
 	const [animal, habitats] = await Promise.all([
-		locals.pb.collection('animals').getFirstListItem(`id="${params.animal}" && owner="${owner}"`),
-		locals.pb.collection('habitats').getFullList({
-			filter: `owner="${owner}"`,
-			sort: 'name',
-			fields: 'id,name'
-		})
+		getHouseholdRecord(locals, 'animals', params.animal),
+		listHousehold(locals, 'habitats', { sort: 'name', fields: 'id,name' })
 	]);
 
 	return {
@@ -19,6 +15,7 @@ export async function load({ locals, params }) {
 			name: animal.name,
 			description: animal.description,
 			dates: animal.dates ?? [],
+			feedEvery: animal.feedEvery,
 			quantity: animal.quantity || 1,
 			habitat: animal.habitat ?? ''
 		},
@@ -28,36 +25,13 @@ export async function load({ locals, params }) {
 
 export const actions = {
 	edit: async ({ locals, request, params }) => {
-		const formData = await request.formData();
-		const id = locals.pb.authStore.model.id;
-		const animal = await locals.pb
-			.collection('animals')
-			.getFirstListItem(`id="${params.animal}" && owner="${id}"`);
-		const description = String(formData.get('description') ?? '').trim();
-		const habitat = String(formData.get('habitat') ?? '');
-		const quantity = Number(formData.get('quantity') || 1);
-		const dates = daysOfWeek.filter((day) => formData.getAll(day).includes(day));
+		requireEditor(locals);
+		const { values, error } = parseAnimal(await request.formData());
+		if (error) return fail(400, { error });
+		const animal = await getHouseholdRecord(locals, 'animals', params.animal);
+		if (values.habitat) await getHouseholdRecord(locals, 'habitats', values.habitat);
 
-		if (!description || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
-			return fail(400, { error: 'Enter a type and whole-number quantity between 1 and 10,000.' });
-		}
-		if (habitat) {
-			try {
-				await locals.pb.collection('habitats').getFirstListItem(
-					`id="${habitat}" && owner="${id}"`
-				);
-			} catch (error) {
-				if (error?.status === 404) return fail(400, { error: 'Choose one of your tanks.' });
-				throw error;
-			}
-		}
-
-		await locals.pb.collection('animals').update(animal.id, {
-			description,
-			dates,
-			habitat,
-			quantity
-		});
+		await locals.pb.collection('animals').update(animal.id, values);
 
 		throw redirect(303, '/animals');
 	}

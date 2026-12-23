@@ -1,5 +1,5 @@
 <script>
-	import DateSelector from '$lib/Animals/DateSelector.svelte';
+	import ScheduleFields from '$lib/Animals/ScheduleFields.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 
@@ -51,10 +51,7 @@
 					<a href={resolve('/animals/tanks')} class="mt-1 inline-block text-xs font-semibold text-emerald-700 hover:underline">Manage tanks</a>
 				</div>
 			</div>
-			<div>
-				<p class="mb-1.5 text-sm font-bold text-stone-700">Feed days</p>
-				<DateSelector loading={formLoading} />
-			</div>
+			<ScheduleFields loading={formLoading} />
 			<button type="submit" class="primary-button w-full" disabled={formLoading}>
 				{formLoading ? 'Adding animal...' : 'Add animal'}
 			</button>

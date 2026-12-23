@@ -1,26 +1,24 @@
 import { redirect } from '@sveltejs/kit';
+import { listHousehold } from '$lib/server/household.js';
 
 export async function load({ locals }) {
 	if (!locals.pb.authStore.isValid) {
 		throw redirect(303, '/login');
 	}
 
-	const owner = locals.pb.authStore.model.id;
-	const [animals, feedings, tasks] = await Promise.all([
-		locals.pb.collection('animals').getFullList({
-			filter: `owner="${owner}"`,
-			sort: 'name',
-			expand: 'habitat',
-			fields: 'id,name,description,quantity,dates,lastFed,habitat,expand.habitat.name'
-		}),
-		locals.pb.collection('feedings').getList(1, 6, {
+	const { pb, household } = locals;
+	const [animals, foodItems, feedings, tasks] = await Promise.all([
+		listHousehold(locals, 'animals', { sort: 'name', expand: 'habitat' }),
+		listHousehold(locals, 'foodItems', { sort: 'name' }),
+		pb.collection('feedings').getList(1, 6, {
+			filter: pb.filter('animal.household = {:id}', { id: household.id }),
 			sort: '-fed',
 			expand: 'animal,animal.habitat'
 		}),
-		locals.pb.collection('tasks').getFullList({
-			filter: `owner="${owner}" && completed=false`,
+		pb.collection('tasks').getFullList({
+			filter: pb.filter('household = {:id} && completed = false', { id: household.id }),
 			sort: 'dueDate,title',
-			expand: 'animal,animal.habitat'
+			expand: 'animal,animal.habitat,habitat,assignee'
 		})
 	]);
 
@@ -31,15 +29,21 @@ export async function load({ locals }) {
 			description: animal.description,
 			quantity: animal.quantity || 1,
 			dates: animal.dates ?? [],
+			feedEvery: animal.feedEvery,
 			lastFed: animal.lastFed,
 			habitatId: animal.habitat,
 			habitatName: animal.expand?.habitat?.name ?? ''
 		})),
+		lowStock: foodItems
+			.filter((item) => item.quantity <= item.lowAt)
+			.map(({ id, name, unit, quantity }) => ({ id, name, unit, quantity })),
 		feedings: feedings.items.map((feeding) => ({
 			id: feeding.id,
 			food: feeding.food,
 			fed: feeding.fed,
 			fedBy: feeding.fedBy,
+			amount: feeding.amount,
+			refused: feeding.refused,
 			animalName: feeding.expand?.animal?.name ?? 'Animal group',
 			habitatName: feeding.expand?.animal?.expand?.habitat?.name ?? ''
 		})),
@@ -48,7 +52,8 @@ export async function load({ locals }) {
 			title: task.title,
 			dueDate: task.dueDate,
 			animalName: task.expand?.animal?.name ?? '',
-			habitatName: task.expand?.animal?.expand?.habitat?.name ?? ''
+			assigneeName: task.expand?.assignee?.name ?? '',
+			habitatName: task.expand?.habitat?.name ?? task.expand?.animal?.expand?.habitat?.name ?? ''
 		}))
 	};
 }

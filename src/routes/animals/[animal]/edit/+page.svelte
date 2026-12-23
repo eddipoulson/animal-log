@@ -1,5 +1,5 @@
 <script>
-	import DateSelector from '$lib/Animals/DateSelector.svelte';
+	import ScheduleFields from '$lib/Animals/ScheduleFields.svelte';
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
@@ -45,10 +45,7 @@
 					</select>
 				</div>
 			</div>
-			<div>
-				<p class="mb-1.5 text-sm font-bold text-stone-700">Feed days</p>
-				<DateSelector loading={formLoading} selectedDays={data.animal.dates} />
-			</div>
+			<ScheduleFields loading={formLoading} selectedDays={data.animal.dates} feedEvery={data.animal.feedEvery} />
 			<button type="submit" class="primary-button w-full" disabled={formLoading}>
 				{formLoading ? 'Saving...' : `Update ${data.animal.name}`}
 			</button>

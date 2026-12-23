@@ -1,33 +1,36 @@
-import { fail, redirect } from '@sveltejs/kit';
-
-async function getOwnedTask(pb, taskId, userId) {
-	return pb.collection('tasks').getFirstListItem(`id="${taskId}" && owner="${userId}"`);
-}
+import { error, fail, redirect } from '@sveltejs/kit';
+import {
+	callCareApi,
+	getHouseholdRecord,
+	listHousehold,
+	requireEditor
+} from '$lib/server/household.js';
 
 export async function load({ locals }) {
-	const userId = locals.pb.authStore.model.id;
-	const [tasks, animals] = await Promise.all([
-		locals.pb.collection('tasks').getFullList({
-			filter: `owner="${userId}"`,
-			sort: 'completed,dueDate,title',
-			expand: 'animal,animal.habitat'
-		}),
-		locals.pb.collection('animals').getFullList({
-			filter: `owner="${userId}"`,
-			sort: 'name',
-			fields: 'id,name,habitat,quantity',
-			expand: 'habitat'
-		})
+	const { pb, household } = locals;
+	const open = pb.filter('household = {:id} && completed = false', { id: household.id });
+	const done = pb.filter('household = {:id} && completed = true', { id: household.id });
+	const expand = 'animal,animal.habitat,habitat,assignee';
+	const [openTasks, doneTasks, animals, habitats, members] = await Promise.all([
+		pb.collection('tasks').getFullList({ filter: open, sort: 'dueDate,title', expand }),
+		// Repeating tasks leave a completed copy behind each time, so only show recent ones.
+		pb.collection('tasks').getList(1, 50, { filter: done, sort: '-completedAt', expand }),
+		listHousehold(locals, 'animals', { sort: 'name', expand: 'habitat' }),
+		listHousehold(locals, 'habitats', { sort: 'name' }),
+		listHousehold(locals, 'memberships', { sort: 'created' })
 	]);
 
 	return {
-		tasks: tasks.map((task) => ({
+		tasks: [...openTasks, ...doneTasks.items].map((task) => ({
 			id: task.id,
 			title: task.title,
 			notes: task.notes,
-			animal: task.animal,
 			animalName: task.expand?.animal?.name ?? '',
-			habitatName: task.expand?.animal?.expand?.habitat?.name ?? '',
+			habitatName: task.expand?.habitat?.name ?? task.expand?.animal?.expand?.habitat?.name ?? '',
+			assignee: task.assignee,
+			assigneeName: task.expand?.assignee ? task.expand.assignee.name || 'Household member' : '',
+			repeatEvery: task.repeatEvery,
+			rotate: task.rotate,
 			dueDate: task.dueDate,
 			completed: task.completed,
 			completedBy: task.completedBy,
@@ -37,40 +40,39 @@ export async function load({ locals }) {
 			id: animal.id,
 			name: animal.name,
 			habitatName: animal.expand?.habitat?.name ?? ''
-		}))
+		})),
+		habitats: habitats.map(({ id, name }) => ({ id, name })),
+		members: members.map(({ id, name }) => ({ id, name: name || 'Household member' }))
 	};
 }
 
 export const actions = {
 	add: async ({ locals, request }) => {
-		const userId = locals.pb.authStore.model.id;
+		requireEditor(locals);
 		const formData = await request.formData();
 		const title = String(formData.get('title') ?? '').trim();
 		const notes = String(formData.get('notes') ?? '').trim();
-		const animalId = String(formData.get('animal') ?? '');
+		const [subject, subjectId] = String(formData.get('subject') ?? '').split(':');
+		const assignee = String(formData.get('assignee') ?? '');
 		const dueDateInput = String(formData.get('dueDate') ?? '');
+		const repeatEvery = Number(formData.get('repeatEvery') || 0);
 
 		if (!title) return fail(400, { error: 'Add a title for this task.' });
-		if (title.length > 200) return fail(400, { error: 'Task titles must be 200 characters or fewer.' });
-
-		if (animalId) {
-			try {
-				await locals.pb
-					.collection('animals')
-					.getFirstListItem(`id="${animalId}" && owner="${userId}"`);
-			} catch (error) {
-				if (error?.status === 404) return fail(400, { error: 'Choose one of your animals.' });
-				throw error;
-			}
+		if (title.length > 200) {
+			return fail(400, { error: 'Task titles must be 200 characters or fewer.' });
 		}
+		if (!Number.isInteger(repeatEvery) || repeatEvery < 0 || repeatEvery > 3650) {
+			return fail(400, { error: 'Choose how often this repeats.' });
+		}
+		if (subject === 'animal') await getHouseholdRecord(locals, 'animals', subjectId);
+		if (subject === 'habitat') await getHouseholdRecord(locals, 'habitats', subjectId);
+		if (assignee) await getHouseholdRecord(locals, 'memberships', assignee);
 
 		let dueDate = '';
 		if (dueDateInput) {
-			if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDateInput)) {
-				return fail(400, { error: 'Choose a valid due date.' });
-			}
 			const parsedDate = new Date(`${dueDateInput}T00:00:00.000Z`);
 			if (
+				!/^\d{4}-\d{2}-\d{2}$/.test(dueDateInput) ||
 				Number.isNaN(parsedDate.getTime()) ||
 				parsedDate.toISOString().slice(0, 10) !== dueDateInput
 			) {
@@ -82,8 +84,13 @@ export const actions = {
 		await locals.pb.collection('tasks').create({
 			title,
 			notes,
-			owner: userId,
-			animal: animalId || null,
+			owner: locals.pb.authStore.record.id,
+			household: locals.household.id,
+			animal: subject === 'animal' ? subjectId : '',
+			habitat: subject === 'habitat' ? subjectId : '',
+			assignee,
+			repeatEvery,
+			rotate: repeatEvery > 0 && formData.get('rotate') === 'on',
 			dueDate,
 			completed: false
 		});
@@ -91,28 +98,19 @@ export const actions = {
 		throw redirect(303, '/animals/tasks');
 	},
 	toggle: async ({ locals, request }) => {
-		const userId = locals.pb.authStore.model.id;
 		const formData = await request.formData();
-		const taskId = String(formData.get('id') ?? '');
-		if (!taskId) return fail(400, { error: 'Task not found.' });
-
-		const task = await getOwnedTask(locals.pb, taskId, userId);
-		const completed = !task.completed;
-		await locals.pb.collection('tasks').update(task.id, {
-			completed,
-			completedBy: completed ? locals.pb.authStore.model.name || 'Owner' : '',
-			completedAt: completed ? new Date().toISOString() : ''
+		const result = await callCareApi(locals.pb, 'tasks/complete', {
+			id: String(formData.get('id') ?? ''),
+			completed: formData.get('completed') === 'true'
 		});
+		if (result.error) throw error(result.status, result.error);
 
 		throw redirect(303, '/animals/tasks');
 	},
 	remove: async ({ locals, request }) => {
-		const userId = locals.pb.authStore.model.id;
+		requireEditor(locals);
 		const formData = await request.formData();
-		const taskId = String(formData.get('id') ?? '');
-		if (!taskId) return fail(400, { error: 'Task not found.' });
-
-		const task = await getOwnedTask(locals.pb, taskId, userId);
+		const task = await getHouseholdRecord(locals, 'tasks', formData.get('id'));
 		await locals.pb.collection('tasks').delete(task.id);
 
 		throw redirect(303, '/animals/tasks');

@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { Check, PawPrint, Utensils } from 'lucide-svelte';
+	import DuplicateWarning from '$lib/DuplicateWarning.svelte';
 	import { formatDateOnly, formatDateTime } from '$lib/dates.js';
 
 	let { data, form } = $props();
@@ -71,19 +72,26 @@
 					{#if group.habitatName}<p class="mb-1 text-xs font-bold uppercase tracking-wider text-emerald-700">{group.habitatName}</p>{/if}
 					<h2 class="font-lora text-2xl font-semibold">{group.name}</h2>
 					<p class="mt-1 text-sm text-stone-500">{group.quantity > 1 ? `${group.quantity} · ` : ''}{group.description}</p>
-					{#if group.dates?.length}
+					{#if group.feedEvery > 0}
+						<p class="mt-3 text-xs font-semibold text-stone-500">Feed every {group.feedEvery === 1 ? 'day' : `${group.feedEvery} days`}</p>
+					{:else if group.dates?.length}
 						<p class="mt-3 text-xs font-semibold text-stone-500">Feed days · {group.dates.join(', ')}</p>
 					{/if}
 				</div>
 
 				{#if group.canLogFeedings}
+					{@const duplicate = form?.duplicate?.animal === group.id ? form.duplicate : null}
 					<form method="POST" action="?/log" onsubmit={rememberVisitor} class="grid gap-2 border-b border-stone-100 p-4 sm:grid-cols-[1fr_auto]">
 						<input type="hidden" name="action" value="feed" />
 						<input type="hidden" name="animalId" value={group.id} />
 						<input type="hidden" name="visitorName" value={visitorName} />
+						{#if duplicate}
+							<input type="hidden" name="confirm" value={group.id} />
+							<div class="sm:col-span-2"><DuplicateWarning duplicates={[duplicate]} /></div>
+						{/if}
 						<label class="sr-only" for="food-{group.id}">What did you feed?</label>
-						<input id="food-{group.id}" name="food" class="field min-h-11" placeholder="What did you feed?" maxlength="200" required disabled={!visitorName.trim()} />
-						<button class="primary-button" disabled={!visitorName.trim()}><Utensils size={16} /> Log feeding</button>
+						<input id="food-{group.id}" name="food" value={duplicate ? form.food : ''} class="field min-h-11" placeholder="What did you feed?" maxlength="200" required disabled={!visitorName.trim()} />
+						<button class="primary-button" disabled={!visitorName.trim()}><Utensils size={16} /> {duplicate ? 'Log it anyway' : 'Log feeding'}</button>
 					</form>
 				{/if}
 
@@ -123,7 +131,7 @@
 					<div class="border-t border-stone-100 px-4 py-3 sm:px-5">
 						<h3 class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-stone-500">Recent feedings</h3>
 						{#each group.feedings as feeding, index (`${feeding.fed}-${index}`)}
-							<p class="py-1 text-sm text-stone-600">{feeding.food} · {formatDateTime(feeding.fed)}{#if feeding.fedBy} · {feeding.fedBy}{/if}</p>
+							<p class="py-1 text-sm text-stone-600">{feeding.food}{#if feeding.refused}&nbsp;(refused){/if} · {formatDateTime(feeding.fed)}{#if feeding.fedBy}&nbsp;· {feeding.fedBy}{/if}</p>
 						{/each}
 					</div>
 				{/if}

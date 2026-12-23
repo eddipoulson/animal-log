@@ -41,6 +41,7 @@
 		"dayjs": "^1.11.19",
 		"html5-qrcode": "^2.3.8",
 		"pocketbase": "^0.26.6",
-		"prettier-plugin-svelte": "^3.4.1"
+		"prettier-plugin-svelte": "^3.4.1",
+		"web-push": "^4.0.0"
 	}
 }
