@@ -30,7 +30,7 @@ onRecordCreate((event) => {
 	const care = require(`${__hooks}/lib/care.js`);
 	const feeding = event.record;
 	const original = event.app;
-	event.app.runInTransaction((tx) => {
+	care.atomically(event.app, (tx) => {
 		event.app = tx;
 		const item =
 			feeding.getString('foodItem') &&
@@ -43,8 +43,10 @@ onRecordCreate((event) => {
 		feeding.set('foodUsed', used);
 		event.next();
 		if (used > 0) {
-			item.set('quantity', item.getFloat('quantity') - used);
-			tx.save(item);
+			care.run(tx, 'UPDATE foodItems SET quantity = MAX(0, quantity - {:used}) WHERE id = {:id}', {
+				id: item.id,
+				used: used
+			});
 		}
 		care.syncLastFed(tx, feeding.getString('animal'));
 	});
@@ -57,15 +59,15 @@ onRecordDeleteRequest((event) => {
 	const care = require(`${__hooks}/lib/care.js`);
 	const feeding = event.record;
 	const original = event.app;
-	event.app.runInTransaction((tx) => {
+	care.atomically(event.app, (tx) => {
 		event.app = tx;
 		event.next();
 		const used = feeding.getFloat('foodUsed');
-		const item =
-			used > 0 && care.first(tx, 'foodItems', 'id = {:id}', { id: feeding.getString('foodItem') });
-		if (item) {
-			item.set('quantity', item.getFloat('quantity') + used);
-			tx.save(item);
+		if (used > 0) {
+			care.run(tx, 'UPDATE foodItems SET quantity = quantity + {:used} WHERE id = {:id}', {
+				id: feeding.getString('foodItem'),
+				used: used
+			});
 		}
 		care.syncLastFed(tx, feeding.getString('animal'));
 	});

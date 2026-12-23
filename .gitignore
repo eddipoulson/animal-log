@@ -24,6 +24,7 @@ pb_data
 pb_migrations
 !pb_migrations/
 pb_migrations/*
+!pb_migrations/1700000000_adopt_existing_database.js
 !pb_migrations/1795000000_updated_tasks.js
 !pb_migrations/1795100000_add_tanks_and_vacation_shares.js
 !pb_migrations/1800000000_households_and_care.js

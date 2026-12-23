@@ -5,7 +5,8 @@ migrate(
 	(app) => {
 		const USERS = '_pb_users_auth_';
 		const ANIMALS = 'pbc_121574967';
-		const HABITATS = 'pbc_8057421196';
+		// Looked up because a hand-built database has a different id.
+		const HABITATS = app.findCollectionByNameOrId('habitats').id;
 		const HOUSEHOLDS = 'pbc_8000000001';
 		const MEMBERSHIPS = 'pbc_8000000002';
 		const FOOD = 'pbc_8000000006';

@@ -5,25 +5,31 @@ routerAdd(
 	'POST',
 	'/api/animal-log/household/ensure',
 	(event) => {
-		event.app.runInTransaction((tx) => {
-			const existing = tx.findRecordsByFilter('memberships', 'user = {:user}', '', 1, 0, {
-				user: event.auth.id
-			});
-			if (existing.length) return;
+		const app = event.app;
+		const hasHousehold = () =>
+			app.findRecordsByFilter('memberships', 'user = {:user}', '', 1, 0, { user: event.auth.id })
+				.length > 0;
+		if (hasHousehold()) return event.json(200, { success: true });
 
-			const name = event.auth.getString('name').trim().slice(0, 80);
-			const household = new Record(tx.findCollectionByNameOrId('households'));
-			household.set('name', name ? `${name}'s household` : 'My household');
-			household.set('tempUnit', 'F');
-			tx.save(household);
+		const name = event.auth.getString('name').trim().slice(0, 80);
+		const household = new Record(app.findCollectionByNameOrId('households'));
+		household.set('name', name ? `${name}'s household` : 'My household');
+		household.set('tempUnit', 'F');
+		app.save(household);
 
-			const membership = new Record(tx.findCollectionByNameOrId('memberships'));
-			membership.set('household', household.id);
-			membership.set('user', event.auth.id);
-			membership.set('role', 'owner');
-			membership.set('name', name);
-			tx.save(membership);
-		});
+		const membership = new Record(app.findCollectionByNameOrId('memberships'));
+		// Reusing the user's id means that of several overlapping requests, only one can succeed.
+		membership.set('id', event.auth.id);
+		membership.set('household', household.id);
+		membership.set('user', event.auth.id);
+		membership.set('role', 'owner');
+		membership.set('name', name);
+		try {
+			app.save(membership);
+		} catch (error) {
+			app.delete(household);
+			if (!hasHousehold()) throw error;
+		}
 		return event.json(200, { success: true });
 	},
 	$apis.requireAuth('users')
@@ -66,7 +72,7 @@ routerAdd(
 		let status = 404;
 		let result = { error: 'This invite has expired or was already used.' };
 
-		event.app.runInTransaction((tx) => {
+		care.atomically(event.app, (tx) => {
 			const invite = care.first(tx, 'householdInvites', 'tokenHash = {:hash}', {
 				hash: $security.sha256(String(body.token || ''))
 			});
@@ -92,13 +98,18 @@ routerAdd(
 				result = { error: 'Enter the name your household will see.' };
 				return;
 			}
+			// Deleting it first means two people can't both use the same invite.
+			if (!care.run(tx, 'DELETE FROM householdInvites WHERE id = {:id}', { id: invite.id })) {
+				status = 404;
+				result = { error: 'This invite has expired or was already used.' };
+				return;
+			}
 			const membership = new Record(tx.findCollectionByNameOrId('memberships'));
 			membership.set('household', household.id);
 			membership.set('user', event.auth.id);
 			membership.set('role', invite.getString('role'));
 			membership.set('name', name);
 			tx.save(membership);
-			tx.delete(invite);
 		});
 		return event.json(status, result);
 	},
@@ -119,7 +130,7 @@ routerAdd(
 			result = { error: error };
 		};
 
-		event.app.runInTransaction((tx) => {
+		care.atomically(event.app, (tx) => {
 			const target = care.first(tx, 'memberships', 'id = {:id}', { id: String(body.id || '') });
 			const actor = target && care.membershipFor(tx, event.auth.id, target.getString('household'));
 			if (!actor) return refuse(404, 'Member not found.');

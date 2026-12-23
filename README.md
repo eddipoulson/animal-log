@@ -31,11 +31,11 @@ PocketBase calls the web app every hour, and the app notifies devices whose chos
 
 ## Deploying PocketBase to PocketHost
 
-With the [PocketHost CLI](https://pockethost.io/docs/cli) installed and the project linked (`pockethost link https://<instance>.pockethost.io`):
+Install the [PocketHost CLI](https://pockethost.io/docs/cli), then run `pockethost link https://<instance>.pockethost.io` **inside this folder**. Linked from anywhere else, it uploads that folder instead.
 
 1. Back up the instance in its PocketBase admin (Settings > Backups) and download the zip.
 2. Add `APP_URL` (the deployed web app) and `PUSH_SECRET` under Secrets in the PocketHost dashboard.
-3. Check the file list, then deploy. A deploy removes instance files that aren't in this project.
+3. Check that the dry run lists `pb_hooks` and `pb_migrations`, then deploy. A deploy removes instance files that aren't in this project.
 
    ```sh
    pockethost deploy --dry-run --no-node-modules -e package.json
@@ -44,6 +44,8 @@ With the [PocketHost CLI](https://pockethost.io/docs/cli) installed and the proj
 
 4. Add a webhook in the dashboard with the schedule `0 * * * *` and the endpoint `/api/animal-log/reminders/run?token=<PUSH_SECRET>`. PocketHost puts idle instances to sleep, so `cronAdd` can't be relied on there.
 5. Deploy the web app straight after. It needs the new collections, and the old version can't add animals once they exist.
+
+PocketHost runs hooks on a different JavaScript engine, where `runInTransaction` in a hook freezes the server once requests overlap. Use `atomically` and `run` from `pb_hooks/lib/care.js` instead. To test on that engine locally, start `pockethost serve` in place of `pocketbase serve`.
 
 ## Features to come
 

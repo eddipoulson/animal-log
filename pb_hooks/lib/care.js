@@ -5,6 +5,20 @@ function first(app, collection, filter, params, sort) {
 	return app.findRecordsByFilter(collection, filter, sort || '', 1, 0, params)[0] || null;
 }
 
+// Runs `work` in a transaction, except on PocketHost's JS engine, where one freezes the server as
+// soon as two requests overlap (every hook shares one loop there). Requests can still interleave,
+// so `work` must not rely on this for correctness: change counters and claim things with single
+// SQL statements. That engine's functions have an `.async` twin, which is how we recognise it.
+function atomically(app, work) {
+	if (typeof app.runInTransaction.async === 'function') work(app);
+	else app.runInTransaction(work);
+}
+
+// Runs one SQL statement and returns how many rows it changed.
+function run(app, sql, params) {
+	return app.db().newQuery(sql).bind(params).execute().rowsAffected();
+}
+
 function membershipFor(app, userId, householdId) {
 	return first(app, 'memberships', 'user = {:user} && household = {:household}', {
 		user: userId,
@@ -18,18 +32,14 @@ function displayName(membership) {
 
 // Keeps the animal's "last fed" summary matching its newest feeding that was actually eaten.
 function syncLastFed(app, animalId) {
-	const animal = first(app, 'animals', 'id = {:id}', { id: animalId });
-	if (!animal) return;
-	const latest = first(
+	const latest = (column) =>
+		`COALESCE((SELECT ${column} FROM feedings WHERE animal = {:id} AND refused = FALSE
+		 ORDER BY fed DESC LIMIT 1), '')`;
+	run(
 		app,
-		'feedings',
-		'animal = {:animal} && refused = false',
-		{ animal: animalId },
-		'-fed'
+		`UPDATE animals SET lastFed = ${latest('fed')}, lastFood = ${latest('food')} WHERE id = {:id}`,
+		{ id: animalId }
 	);
-	animal.set('lastFed', latest ? latest.getString('fed') : '');
-	animal.set('lastFood', latest ? latest.getString('food') : '');
-	app.save(animal);
 }
 
 function nextAssignee(app, task) {
@@ -46,9 +56,15 @@ function nextAssignee(app, task) {
 // Completes or reopens a task. Repeating tasks get their next occurrence on completion, and
 // lose it again if the completion is undone.
 function setTaskCompleted(app, taskId, completed, name) {
-	app.runInTransaction((tx) => {
+	atomically(app, (tx) => {
 		const task = tx.findRecordById('tasks', taskId);
-		if (task.getBool('completed') === completed) return;
+		// Whoever flips it first wins, so a double tap can't create two follow-up tasks.
+		const claimed = run(
+			tx,
+			'UPDATE tasks SET completed = {:completed} WHERE id = {:id} AND completed != {:completed}',
+			{ id: taskId, completed: completed }
+		);
+		if (!claimed) return;
 
 		const now = new Date();
 		task.set('completed', completed);
@@ -86,7 +102,15 @@ function setTaskCompleted(app, taskId, completed, name) {
 	});
 }
 
-module.exports = { first, membershipFor, displayName, syncLastFed, setTaskCompleted };
+module.exports = {
+	first,
+	atomically,
+	run,
+	membershipFor,
+	displayName,
+	syncLastFed,
+	setTaskCompleted
+};
 
 // Reads a setting from the environment, or from the project's .env, which PocketBase doesn't
 // load by itself.
@@ -116,7 +140,9 @@ function sendReminders(app) {
 	if (!appUrl || !secret) {
 		// Only worth mentioning if somebody is waiting for a reminder.
 		if (app.findRecordsByFilter('pushSubscriptions', "id != ''", '', 1, 0).length) {
-			console.warn('Care reminders skipped: set APP_URL and PUSH_SECRET in .env or the environment.');
+			console.warn(
+				'Care reminders skipped: set APP_URL and PUSH_SECRET in .env or the environment.'
+			);
 		}
 		return { error: 'APP_URL and PUSH_SECRET are not set.' };
 	}
