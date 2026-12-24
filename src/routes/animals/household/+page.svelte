@@ -6,6 +6,7 @@
 	import { formatDateTime } from '$lib/dates.js';
 	import { disablePush } from '$lib/push.js';
 	import PushReminders from '$lib/PushReminders.svelte';
+	import ReminderMutes from '$lib/ReminderMutes.svelte';
 
 	let { data, form } = $props();
 	let copied = $state(false);
@@ -146,6 +147,10 @@
 	{/if}
 
 	<PushReminders publicKey={data.push.publicKey} subscriptions={data.push.subscriptions} />
+	{#if data.push.publicKey && (data.reminders.animals.length || data.reminders.tanks.length)}
+		<!-- Keyed so switching households starts from that household's choices. -->
+		{#key data.household.id}<ReminderMutes {...data.reminders} />{/key}
+	{/if}
 
 	<form method="POST" action="/login?/logout" onsubmit={signOut}>
 		<button class="secondary-button w-full"><LogOut size={16} /> Sign out</button>

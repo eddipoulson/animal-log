@@ -71,6 +71,15 @@ routerAdd('GET', '/api/animal-log/vacation-share', (event) => {
 		.findRecordsByIds('animals', share.getStringSlice('sharedAnimals'))
 		.filter((animal) => animal.getString('household') === householdId);
 	const permission = share.getString('permission');
+	const publicTask = (task) => ({
+		id: task.id,
+		title: task.getString('title'),
+		notes: task.getString('notes'),
+		dueDate: task.getString('dueDate'),
+		completed: task.getBool('completed'),
+		completedBy: task.getString('completedBy'),
+		completedAt: task.getString('completedAt')
+	});
 	const publicGroups = groups.map((animal) => {
 		const id = animal.id;
 		const habitatId = animal.getString('habitat');
@@ -110,24 +119,39 @@ routerAdd('GET', '/api/animal-log/vacation-share', (event) => {
 				fedBy: feeding.getString('fedBy'),
 				refused: feeding.getBool('refused')
 			})),
-			tasks: tasks.map((task) => ({
-				id: task.id,
-				title: task.getString('title'),
-				notes: task.getString('notes'),
-				dueDate: task.getString('dueDate'),
-				completed: task.getBool('completed'),
-				completedBy: task.getString('completedBy'),
-				completedAt: task.getString('completedAt')
-			})),
+			tasks: tasks.map(publicTask),
 			canLogFeedings: permission !== 'view_only',
 			canCompleteTasks: permission === 'feeding_and_tasks'
 		};
 	});
 
+	// Chores for the tanks the shared animals live in, such as water changes.
+	const tankIds = [...new Set(groups.map((animal) => animal.getString('habitat')).filter(Boolean))];
+	const tanks = event.app
+		.findRecordsByIds('habitats', tankIds)
+		.filter((tank) => tank.getString('household') === householdId)
+		.map((tank) => ({
+			id: tank.id,
+			name: tank.getString('name'),
+			tasks: event.app
+				.findRecordsByFilter(
+					'tasks',
+					'habitat = {:habitat} && household = {:household}',
+					'completed,dueDate,title',
+					50,
+					0,
+					{ habitat: tank.id, household: householdId }
+				)
+				.map(publicTask),
+			canCompleteTasks: permission === 'feeding_and_tasks'
+		}))
+		.filter((tank) => tank.tasks.length);
+
 	return event.json(200, {
 		permission: permission,
 		expiresAt: share.getString('expiresAt'),
-		groups: publicGroups
+		groups: publicGroups,
+		tanks: tanks
 	});
 });
 
@@ -157,12 +181,11 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 	const groups = event.app
 		.findRecordsByIds('animals', share.getStringSlice('sharedAnimals'))
 		.filter((animal) => animal.getString('household') === householdId);
-	const group = groups.find((animal) => animal.id === body.animalId);
-	if (!group) return event.json(404, { error: 'That animal is not included in this link.' });
-
 	const permission = share.getString('permission');
 	if (body.action === 'feed') {
 		if (permission === 'view_only') return event.json(403, { error: 'This link is view-only.' });
+		const group = groups.find((animal) => animal.id === body.animalId);
+		if (!group) return event.json(404, { error: 'That animal is not included in this link.' });
 		const food = String(body.food || '').trim();
 		if (!food || food.length > 200) {
 			return event.json(400, { error: 'Enter what you fed (up to 200 characters).' });
@@ -214,13 +237,23 @@ routerAdd('POST', '/api/animal-log/vacation-share', (event) => {
 
 		const tasks = event.app.findRecordsByFilter(
 			'tasks',
-			'id = {:id} && animal = {:animal} && household = {:household}',
+			'id = {:id} && household = {:household}',
 			'',
 			1,
 			0,
-			{ id: body.taskId, animal: group.id, household: householdId }
+			{ id: body.taskId, household: householdId }
 		);
-		if (!tasks.length) return event.json(404, { error: 'Care task not found.' });
+		// The task has to be for a shared animal, or for a tank one of them lives in.
+		const isShared =
+			tasks.length &&
+			groups.some((animal) => {
+				const tank = animal.getString('habitat');
+				return (
+					animal.id === tasks[0].getString('animal') ||
+					(tank && tank === tasks[0].getString('habitat'))
+				);
+			});
+		if (!isShared) return event.json(404, { error: 'Care task not found.' });
 
 		const care = require(`${__hooks}/lib/care.js`);
 		care.setTaskCompleted(event.app, tasks[0].id, true, visitorName);

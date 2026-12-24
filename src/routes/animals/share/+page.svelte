@@ -34,7 +34,7 @@
 
 	<section class="card">
 		<h2 class="mb-1 section-title">Create a new link</h2>
-		<p class="mb-4 text-sm text-stone-500">Only the animals you select are visible through this link.</p>
+		<p class="mb-4 text-sm text-stone-500">The link shows only the animals you select, plus tasks for the tanks they live in.</p>
 		{#if data.animals.length}
 			<form method="POST" action="?/create" use:enhance={() => {
 				copied = false;

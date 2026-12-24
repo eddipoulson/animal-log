@@ -24,6 +24,32 @@
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
+{#snippet taskList(subject)}
+	<div class="grid gap-2">
+		{#each subject.tasks as task (task.id)}
+			<div class="flex items-start justify-between gap-3 rounded-xl bg-stone-50 p-3">
+				<div>
+					<p class="font-semibold {task.completed ? 'text-stone-500 line-through' : 'text-stone-800'}">{task.title}</p>
+					{#if task.notes}<p class="mt-1 text-sm text-stone-500">{task.notes}</p>{/if}
+					{#if task.completed}
+						<p class="mt-1 text-xs text-emerald-700">Done{task.completedBy ? ` by ${task.completedBy}` : ''}{task.completedAt ? ` · ${formatDateTime(task.completedAt)}` : ''}</p>
+					{:else if task.dueDate}
+						<p class="mt-1 text-xs text-stone-500">Due {formatDateOnly(task.dueDate)}</p>
+					{/if}
+				</div>
+				{#if !task.completed && subject.canCompleteTasks}
+					<form method="POST" action="?/log" onsubmit={rememberVisitor}>
+						<input type="hidden" name="action" value="completeTask" />
+						<input type="hidden" name="taskId" value={task.id} />
+						<input type="hidden" name="visitorName" value={visitorName} />
+						<button class="secondary-button shrink-0" disabled={!visitorName.trim()}>Mark done</button>
+					</form>
+				{/if}
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
 <div class="mx-auto flex max-w-xl flex-col gap-5">
 	<header class="text-center">
 		<div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
@@ -53,6 +79,9 @@
 					autocomplete="name"
 					required
 				/>
+				{#if !visitorName.trim()}
+					<p class="mt-2 text-sm font-semibold text-amber-800">Type your name first. Then you can use the buttons below.</p>
+				{/if}
 				<p class="mt-1.5 text-xs text-stone-400">We'll remember it on this device and include it with your care logs.</p>
 			</section>
 		{/if}
@@ -97,30 +126,7 @@
 				<div class="p-4 sm:p-5">
 					<h3 class="mb-3 text-sm font-bold text-stone-700">Care tasks</h3>
 					{#if group.tasks.length}
-						<div class="grid gap-2">
-							{#each group.tasks as task (task.id)}
-								<div class="flex items-start justify-between gap-3 rounded-xl bg-stone-50 p-3">
-									<div>
-										<p class="font-semibold {task.completed ? 'text-stone-500 line-through' : 'text-stone-800'}">{task.title}</p>
-										{#if task.notes}<p class="mt-1 text-sm text-stone-500">{task.notes}</p>{/if}
-										{#if task.completed}
-											<p class="mt-1 text-xs text-emerald-700">Done{task.completedBy ? ` by ${task.completedBy}` : ''}{task.completedAt ? ` · ${formatDateTime(task.completedAt)}` : ''}</p>
-										{:else if task.dueDate}
-											<p class="mt-1 text-xs text-stone-500">Due {formatDateOnly(task.dueDate)}</p>
-										{/if}
-									</div>
-									{#if !task.completed && group.canCompleteTasks}
-										<form method="POST" action="?/log" onsubmit={rememberVisitor}>
-											<input type="hidden" name="action" value="completeTask" />
-											<input type="hidden" name="animalId" value={group.id} />
-											<input type="hidden" name="taskId" value={task.id} />
-											<input type="hidden" name="visitorName" value={visitorName} />
-											<button class="secondary-button shrink-0" disabled={!visitorName.trim()}>Mark done</button>
-										</form>
-									{/if}
-								</div>
-							{/each}
-						</div>
+						{@render taskList(group)}
 					{:else}
 						<p class="text-sm text-stone-400">No care tasks listed.</p>
 					{/if}
@@ -139,6 +145,13 @@
 			<section class="empty-state">
 				<h2 class="section-title">No animals in this link</h2>
 				<p class="mt-2 text-sm text-stone-500">Ask the owner to share the animals you’re caring for.</p>
+			</section>
+		{/each}
+		{#each data.share.tanks ?? [] as tank (tank.id)}
+			<section class="card">
+				<h2 class="section-title">{tank.name}</h2>
+				<h3 class="mb-3 mt-3 text-sm font-bold text-stone-700">Tank tasks</h3>
+				{@render taskList(tank)}
 			</section>
 		{/each}
 	{/if}

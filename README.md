@@ -27,7 +27,7 @@ Push reminders are off until they're configured. `npx web-push generate-vapid-ke
 | Web app    | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (a `mailto:` address), `PUSH_SECRET` |
 | PocketBase | `APP_URL` (the web app's address, reachable from PocketBase), `PUSH_SECRET` (the same value)  |
 
-PocketBase calls the web app every hour, and the app notifies devices whose chosen reminder hour it is. Browsers require HTTPS, except on localhost.
+PocketBase calls the web app every hour, and the app notifies devices whose chosen reminder hour it is. Each person can mute animals or whole tanks on the Household page; tasks assigned to them still come through. Browsers require HTTPS, except on localhost.
 
 ## Deploying PocketBase to PocketHost
 

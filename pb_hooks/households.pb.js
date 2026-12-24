@@ -181,3 +181,31 @@ routerAdd(
 	},
 	$apis.requireAuth('users')
 );
+
+// Saves which animals and tanks the caller doesn't want reminders about. Only affects them.
+routerAdd(
+	'POST',
+	'/api/animal-log/household/mutes',
+	(event) => {
+		const care = require(`${__hooks}/lib/care.js`);
+		const body = event.requestInfo().body || {};
+		const membership = care.membershipFor(event.app, event.auth.id, String(body.household || ''));
+		if (!membership) return event.json(404, { error: 'Household not found.' });
+
+		// Anything deleted since the page was opened is dropped rather than refused.
+		const inHousehold = (collection, ids) => {
+			const wanted = Array.isArray(ids) ? ids.map(String) : [];
+			return event.app
+				.findRecordsByFilter(collection, 'household = {:household}', '', 0, 0, {
+					household: membership.getString('household')
+				})
+				.map((record) => record.id)
+				.filter((id) => wanted.includes(id));
+		};
+		membership.set('mutedAnimals', inHousehold('animals', body.animals));
+		membership.set('mutedHabitats', inHousehold('habitats', body.habitats));
+		event.app.save(membership);
+		return event.json(200, { success: true });
+	},
+	$apis.requireAuth('users')
+);

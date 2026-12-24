@@ -6,12 +6,15 @@ const isOwner = (locals) => locals.household.role === 'owner';
 
 export async function load({ locals }) {
 	const { pb, household } = locals;
-	const [members, invites, subscriptions] = await Promise.all([
+	const [members, invites, subscriptions, animals, tanks] = await Promise.all([
 		listHousehold(locals, 'memberships', { sort: 'created' }),
 		isOwner(locals) ? listHousehold(locals, 'householdInvites', { sort: '-created' }) : [],
-		pb.collection('pushSubscriptions').getFullList()
+		pb.collection('pushSubscriptions').getFullList(),
+		listHousehold(locals, 'animals', { sort: 'name' }),
+		listHousehold(locals, 'habitats', { sort: 'name' })
 	]);
 	const now = Date.now();
+	const me = members.find(({ id }) => id === household.memberId);
 
 	return {
 		members: members.map(({ id, name, role }) => ({
@@ -26,6 +29,11 @@ export async function load({ locals }) {
 		push: {
 			publicKey: env.VAPID_PUBLIC_KEY ?? '',
 			subscriptions: subscriptions.map(({ endpoint, hour }) => ({ endpoint, hour }))
+		},
+		reminders: {
+			animals: animals.map(({ id, name, habitat }) => ({ id, name, tankId: habitat })),
+			tanks: tanks.map(({ id, name }) => ({ id, name })),
+			muted: { animals: me?.mutedAnimals ?? [], tanks: me?.mutedHabitats ?? [] }
 		}
 	};
 }
@@ -69,6 +77,16 @@ export const actions = {
 			if (error?.status !== 404) throw error;
 		}
 		throw redirect(303, '/animals/household');
+	},
+	mutes: async ({ locals, request }) => {
+		const formData = await request.formData();
+		const result = await callCareApi(locals.pb, 'household/mutes', {
+			household: locals.household.id,
+			animals: formData.getAll('animals').map(String),
+			habitats: formData.getAll('tanks').map(String)
+		});
+		if (result.error) return fail(result.status, { error: result.error });
+		return { success: true };
 	},
 	member: async ({ locals, request }) => {
 		const formData = await request.formData();

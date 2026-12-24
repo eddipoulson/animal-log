@@ -55,12 +55,25 @@ export function buildReminder(subscription, households, now = new Date()) {
 	const tasks = [];
 	for (const membership of subscription.memberships) {
 		const household = households[membership.household];
+		const { mutedAnimals = [], mutedHabitats = [] } = membership;
+		const muted = new Set([
+			...mutedAnimals,
+			...mutedHabitats,
+			// Muting a tank mutes the animals in it.
+			...household.animals
+				.filter((item) => mutedHabitats.includes(item.habitat))
+				.map(({ id }) => id)
+		]);
 		for (const animal of household.animals) {
+			if (muted.has(animal.id)) continue;
 			const lastFed = animal.lastFed ? localTime(animal.lastFed, subscription.timeZone).day : '';
 			if (feedingStatus(animal, lastFed, day).due) feedings.push(animal.name);
 		}
 		for (const task of household.tasks) {
-			const isMine = !task.assignee || task.assignee === membership.id;
+			// Being assigned a task outweighs having muted what it's for.
+			const isMine = task.assignee
+				? task.assignee === membership.id
+				: !muted.has(task.animal) && !muted.has(task.habitat);
 			if (isMine && task.dueDate.slice(0, 10) <= day) tasks.push(task.title);
 		}
 	}

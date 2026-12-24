@@ -154,6 +154,8 @@ function sendReminders(app) {
 			animals: app
 				.findRecordsByFilter('animals', 'household = {:id}', 'name', 0, 0, { id })
 				.map((animal) => ({
+					id: animal.id,
+					habitat: animal.getString('habitat'),
 					name: animal.getString('name'),
 					dates: animal.getStringSlice('dates'),
 					feedEvery: animal.getInt('feedEvery'),
@@ -171,7 +173,9 @@ function sendReminders(app) {
 				.map((task) => ({
 					title: task.getString('title'),
 					dueDate: task.getString('dueDate'),
-					assignee: task.getString('assignee')
+					assignee: task.getString('assignee'),
+					animal: task.getString('animal'),
+					habitat: task.getString('habitat')
 				}))
 		};
 		return households[id];
@@ -192,7 +196,9 @@ function sendReminders(app) {
 			hour: subscription.getInt('hour'),
 			memberships: memberships.map((membership) => ({
 				id: membership.id,
-				household: membership.getString('household')
+				household: membership.getString('household'),
+				mutedAnimals: membership.getStringSlice('mutedAnimals'),
+				mutedHabitats: membership.getStringSlice('mutedHabitats')
 			}))
 		};
 	});
