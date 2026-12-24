@@ -5,6 +5,7 @@
 // tall:    height matters as much as floor area (climbers and tall fish).
 // gallons: used instead of `size` when the source only gives a volume.
 // upTo:    how many animals the minimum covers. `each` is the gallons to add for every one more.
+// saltwater: a marine fish. Other fish aren't checked in saltwater tanks.
 // Leave upTo/each out when the source doesn't say; the count is then ignored.
 const REPTIFILES = 'https://reptifiles.com/';
 const SERIOUSLY_FISH = 'https://www.seriouslyfish.com/species/';
@@ -156,6 +157,15 @@ export const SPECIES = [
 		fish: true,
 		source: 'Chewy',
 		url: 'https://www.chewy.com/education/fish/general/fish-tank-size'
+	},
+	{
+		name: 'Clownfish',
+		aliases: ['clown fish', 'anemonefish'],
+		gallons: 29,
+		fish: true,
+		saltwater: true,
+		source: 'PetMD',
+		url: 'https://www.petmd.com/fish/clownfish-care-sheet'
 	}
 ];
 
@@ -236,8 +246,9 @@ export function tankWarnings(tank, animals, metric) {
 	const counts = new Map();
 	for (const animal of animals) {
 		const species = animal.juvenile ? null : findSpecies(animal.description);
+		if (!species) continue;
 		// Saltwater angelfish, for one, are entirely different fish.
-		if (!species || (species.fish && tank.kind === 'saltwater')) continue;
+		if (species.fish && !species.saltwater && tank.kind === 'saltwater') continue;
 		counts.set(species, (counts.get(species) ?? 0) + (animal.quantity || 1));
 	}
 
