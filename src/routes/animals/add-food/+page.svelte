@@ -1,4 +1,5 @@
 <script>
+	import PageHeader from '$lib/PageHeader.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { fromDateTimeLocal, toDateTimeLocal } from '$lib/dates.js';
@@ -24,15 +25,12 @@
 	<title>Add a feeding</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl">
-	<header class="mb-5">
-		<p class="text-sm font-bold text-emerald-700">Log entry</p>
-		<h1 class="mt-1 font-lora text-3xl font-semibold">Add a feeding</h1>
-	</header>
-	<section class="surface p-5 sm:p-6">
+<div class="mx-auto flex max-w-xl flex-col gap-5">
+	<PageHeader title="Add a feeding" />
+	<section class="card">
 		<form class="flex flex-col gap-5" method="post" action="?/add" use:enhance>
 			{#if form?.error}
-				<p class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{form.error}</p>
+				<p class="error" role="alert">{form.error}</p>
 			{/if}
 			<div>
 				<label for="animal" class="mb-1.5 block text-sm font-bold text-stone-700">Animal</label>
@@ -76,7 +74,7 @@
 				<input name="fed" type="hidden" value={isoDate} />
 			</div>
 			<label class="flex items-center gap-3 text-sm text-stone-700">
-				<input type="checkbox" name="refused" class="h-4 w-4 accent-emerald-700" />
+				<input type="checkbox" name="refused" class="checkbox" />
 				Refused the food <span class="text-stone-500">(stays due, stock isn't used)</span>
 			</label>
 			{#if needsConfirm}

@@ -9,7 +9,6 @@
 		Package,
 		PanelsTopLeft,
 		PawPrint,
-		QrCode,
 		Share2,
 		Users,
 		UtensilsCrossed
@@ -26,7 +25,6 @@
 		{ href: '/animals/tanks', label: 'Tanks', icon: PanelsTopLeft },
 		{ href: '/animals/inventory', label: 'Food stock', icon: Package },
 		{ href: '/animals/share', label: 'Share care', icon: Share2, editorOnly: true },
-		{ href: '/animals/add-food/scan', label: 'Scan to feed', icon: QrCode },
 		{ href: '/animals/household', label: 'Household', icon: Users }
 	];
 	let moreLinks = $derived(

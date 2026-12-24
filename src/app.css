@@ -145,11 +145,35 @@
 	.app-shell {
 		background: oklch(0.972 0.01 140);
 	}
-	.surface {
+	/* Shared pieces. Change a size here, not on a page, so every page stays the same. */
+	.page-title {
+		@apply text-balance font-lora text-3xl font-semibold tracking-tight text-stone-900;
+	}
+	.section-title {
+		@apply font-lora text-xl font-semibold text-stone-900;
+	}
+	.surface,
+	.card,
+	.empty-state {
 		@apply rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgb(28_25_23/0.05)];
 	}
+	.card {
+		@apply p-4 sm:p-5;
+	}
+	.empty-state {
+		@apply flex flex-col items-center px-6 py-10 text-center;
+	}
+	.checkbox {
+		@apply h-5 w-5 shrink-0 accent-emerald-700;
+	}
+	.icon-button {
+		@apply -my-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-stone-400 transition-colors hover:bg-red-50 hover:text-red-600;
+	}
+	.error {
+		@apply rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700;
+	}
 	.field {
-		@apply w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-base text-stone-900 shadow-sm transition;
+		@apply min-h-12.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-base text-stone-900 shadow-sm transition;
 	}
 	.field::placeholder {
 		@apply text-stone-400;

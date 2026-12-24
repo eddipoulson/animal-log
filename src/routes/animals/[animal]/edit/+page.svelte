@@ -1,5 +1,7 @@
 <script>
+	import PageHeader from '$lib/PageHeader.svelte';
 	import AnimalFields from '$lib/Animals/AnimalFields.svelte';
+	import NfcSticker from '$lib/Animals/NfcSticker.svelte';
 	import ScheduleFields from '$lib/Animals/ScheduleFields.svelte';
 	import { enhance } from '$app/forms';
 
@@ -12,12 +14,9 @@
 	<title>Edit {data.animal.name}</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl">
-	<header class="mb-5">
-		<p class="text-sm font-bold text-emerald-700">Animal settings</p>
-		<h1 class="mt-1 font-lora text-3xl font-semibold">Edit {data.animal.name}</h1>
-	</header>
-	<section class="surface p-5 sm:p-6">
+<div class="mx-auto flex max-w-xl flex-col gap-5">
+	<PageHeader title={`Edit ${data.animal.name}`} />
+	<section class="card">
 		<form
 			method="post"
 			action="?/edit"
@@ -33,8 +32,9 @@
 				{formLoading ? 'Saving...' : `Update ${data.animal.name}`}
 			</button>
 			{#if form?.error}
-				<p class="text-sm text-red-700" role="alert">{form.error}</p>
+				<p class="error" role="alert">{form.error}</p>
 			{/if}
 		</form>
 	</section>
+	<NfcSticker animal={data.animal} />
 </div>

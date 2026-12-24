@@ -30,18 +30,18 @@
 			<PawPrint size={24} />
 		</div>
 		<p class="text-sm font-bold text-emerald-700">CritterCare · Care visit</p>
-		<h1 class="mt-1 font-lora text-3xl font-semibold">Thanks for checking in</h1>
+		<h1 class="page-title mt-1">Thanks for checking in</h1>
 		<p class="mt-1 text-sm text-stone-500">See the care notes and log what you do below.</p>
 	</header>
 
 	{#if !data.available}
-		<section class="surface px-6 py-12 text-center">
-			<h2 class="font-lora text-xl font-semibold">This link is no longer available</h2>
+		<section class="empty-state">
+			<h2 class="section-title">This link is no longer available</h2>
 			<p class="mt-2 text-sm text-stone-500">{data.message || 'Ask the animal owner for a new care link.'}</p>
 		</section>
 	{:else}
 		{#if data.share.permission !== 'view_only'}
-			<section class="surface p-4 sm:p-5">
+			<section class="card">
 				<label for="visitorName" class="mb-1.5 block text-sm font-bold text-stone-700">Your name</label>
 				<input
 					id="visitorName"
@@ -63,15 +63,14 @@
 			</div>
 		{/if}
 		{#if form?.error}
-			<div class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{form.error}</div>
+			<div class="error" role="alert">{form.error}</div>
 		{/if}
 
 		{#each data.share.groups as group (group.id)}
 			<section class="surface overflow-hidden">
 				<div class="border-b border-stone-100 p-4 sm:p-5">
-					{#if group.habitatName}<p class="mb-1 text-xs font-bold uppercase tracking-wider text-emerald-700">{group.habitatName}</p>{/if}
-					<h2 class="font-lora text-2xl font-semibold">{group.name}</h2>
-					<p class="mt-1 text-sm text-stone-500">{group.quantity > 1 ? `${group.quantity} · ` : ''}{group.description}</p>
+					<h2 class="section-title">{group.name}</h2>
+					<p class="mt-1 text-sm text-stone-500">{[group.quantity > 1 && group.quantity, group.description, group.habitatName].filter(Boolean).join(' · ')}</p>
 					{#if group.feedEvery > 0}
 						<p class="mt-3 text-xs font-semibold text-stone-500">Feed every {group.feedEvery === 1 ? 'day' : `${group.feedEvery} days`}</p>
 					{:else if group.dates?.length}
@@ -96,7 +95,7 @@
 				{/if}
 
 				<div class="p-4 sm:p-5">
-					<h3 class="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-stone-500">Care tasks</h3>
+					<h3 class="mb-3 text-sm font-bold text-stone-700">Care tasks</h3>
 					{#if group.tasks.length}
 						<div class="grid gap-2">
 							{#each group.tasks as task (task.id)}
@@ -116,7 +115,7 @@
 											<input type="hidden" name="animalId" value={group.id} />
 											<input type="hidden" name="taskId" value={task.id} />
 											<input type="hidden" name="visitorName" value={visitorName} />
-											<button class="secondary-button min-h-9 px-3 text-xs" disabled={!visitorName.trim()}>Mark done</button>
+											<button class="secondary-button shrink-0" disabled={!visitorName.trim()}>Mark done</button>
 										</form>
 									{/if}
 								</div>
@@ -129,7 +128,7 @@
 
 				{#if group.feedings.length}
 					<div class="border-t border-stone-100 px-4 py-3 sm:px-5">
-						<h3 class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-stone-500">Recent feedings</h3>
+						<h3 class="mb-2 text-sm font-bold text-stone-700">Recent feedings</h3>
 						{#each group.feedings as feeding, index (`${feeding.fed}-${index}`)}
 							<p class="py-1 text-sm text-stone-600">{feeding.food}{#if feeding.refused}&nbsp;(refused){/if} · {formatDateTime(feeding.fed)}{#if feeding.fedBy}&nbsp;· {feeding.fedBy}{/if}</p>
 						{/each}
@@ -137,8 +136,8 @@
 				{/if}
 			</section>
 		{:else}
-			<section class="surface px-6 py-12 text-center">
-				<h2 class="font-lora text-xl font-semibold">No animals in this link</h2>
+			<section class="empty-state">
+				<h2 class="section-title">No animals in this link</h2>
 				<p class="mt-2 text-sm text-stone-500">Ask the owner to share the animals you’re caring for.</p>
 			</section>
 		{/each}

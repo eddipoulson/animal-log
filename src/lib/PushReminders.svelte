@@ -43,8 +43,8 @@
 		new Date(2000, 0, 1, value).toLocaleTimeString(undefined, { hour: 'numeric' });
 </script>
 
-<section class="surface p-4 sm:p-5">
-	<h2 class="flex items-center gap-2 font-lora text-xl font-semibold"><BellRing size={19} class="text-emerald-700" /> Daily reminder</h2>
+<section class="card">
+	<h2 class="flex items-center gap-2 section-title"><BellRing size={19} class="text-emerald-700" /> Daily reminder</h2>
 	<p class="mt-1 text-sm text-stone-500">One notification a day on this device, only when a feeding or task is due.</p>
 	{#if !publicKey}
 		<p class="mt-3 text-sm text-stone-600">Reminders haven't been set up on this server yet. The README explains how.</p>
@@ -58,11 +58,11 @@
 					{#each Array.from({ length: 24 }, (_, i) => i) as value (value)}<option {value}>{hourLabel(value)}</option>{/each}
 				</select>
 			</div>
-			<button class="primary-button" disabled={busy || active?.hour === hour} onclick={() => run(() => enablePush(publicKey, hour))}>
+			<button class="primary-button min-h-12.5" disabled={busy || active?.hour === hour} onclick={() => run(() => enablePush(publicKey, hour))}>
 				{active ? 'Change time' : 'Turn on'}
 			</button>
-			{#if active}<button class="secondary-button" disabled={busy} onclick={() => run(disablePush)}>Turn off</button>{/if}
+			{#if active}<button class="secondary-button min-h-12.5" disabled={busy} onclick={() => run(disablePush)}>Turn off</button>{/if}
 		</div>
-		{#if message}<p class="mt-2 text-sm text-red-700" role="alert">{message}</p>{/if}
+		{#if message}<p class="mt-2 error" role="alert">{message}</p>{/if}
 	{/if}
 </section>

@@ -13,13 +13,13 @@
 
 <div class="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center py-8">
 	<hgroup class="mb-7 text-center">
-		<p class="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">CritterCare</p>
-		<h1 class="font-lora text-4xl font-semibold tracking-tight text-stone-900">Create an account</h1>
-		<p class="mt-2 text-stone-500">{joining ? "You'll join the household right after this." : 'Keep every feeding and schedule in one place.'}</p>
+		<p class="mb-1 text-sm font-bold text-emerald-700">CritterCare</p>
+		<h1 class="page-title">Create an account</h1>
+		<p class="mt-1 text-sm text-stone-500">{joining ? "You'll join the household right after this." : 'Keep every feeding and schedule in one place.'}</p>
 	</hgroup>
-	<form method="post" class="surface flex flex-col gap-4 p-5 sm:p-6" use:enhance>
+	<form method="post" class="card flex flex-col gap-4" use:enhance>
 		{#if form?.error}
-			<p class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{form.error}</p>
+			<p class="error" role="alert">{form.error}</p>
 		{/if}
 		<input type="hidden" name="next" value={data.next} />
 		<div>

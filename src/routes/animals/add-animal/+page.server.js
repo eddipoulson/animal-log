@@ -21,13 +21,13 @@ export const actions = {
 		if (error) return fail(400, { error });
 		if (values.habitat) await getHouseholdRecord(locals, 'habitats', values.habitat);
 
-		await locals.pb.collection('animals').create({
+		const animal = await locals.pb.collection('animals').create({
 			...values,
 			name,
 			owner: locals.pb.authStore.record.id,
 			household: locals.household.id
 		});
 
-		throw redirect(303, '/animals');
+		throw redirect(303, formData.has('sticker') ? `/animals/${animal.id}?sticker` : '/animals');
 	}
 };

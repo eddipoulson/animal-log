@@ -36,7 +36,7 @@
 		<input type="checkbox" checked={several} onchange={(event) => {
 			several = event.currentTarget.checked;
 			fields.quantity = several ? 2 : 1;
-		}} class="mt-0.5 h-5 w-5 shrink-0 accent-emerald-700" disabled={loading} />
+		}} class="mt-0.5 checkbox" disabled={loading} />
 		<span><strong class="block text-stone-800">More than one</strong>For fish, frogs or others you feed and track together.</span>
 	</label>
 	{#if several}
@@ -47,7 +47,7 @@
 	{/if}
 </div>
 <label class="flex items-start gap-3 text-sm text-stone-700">
-	<input type="checkbox" name="juvenile" bind:checked={fields.juvenile} class="mt-0.5 h-5 w-5 shrink-0 accent-emerald-700" disabled={loading} />
+	<input type="checkbox" name="juvenile" bind:checked={fields.juvenile} class="mt-0.5 checkbox" disabled={loading} />
 	<span><strong class="block text-stone-800">Still growing</strong>Skips the adult tank-size check for now.</span>
 </label>
 <TankSizeWarnings {warnings} />

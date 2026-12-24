@@ -1,4 +1,5 @@
 <script>
+	import PageHeader from '$lib/PageHeader.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { feedingStatus } from '$lib/care.js';
@@ -43,20 +44,16 @@
 </svelte:head>
 
 <div class="flex flex-col gap-5">
-	<header class="flex items-center justify-between gap-3">
-		<div>
-			<p class="text-sm font-semibold text-emerald-700">Your collection</p>
-			<h1 class="mt-1 font-lora text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Animals</h1>
-			<p class="mt-1 text-sm text-stone-500">Schedules and feeding history.</p>
-		</div>
-		{#if data.household.canEdit}
-			<a href={resolve('/animals/add-animal')} class="primary-button shrink-0 px-3 text-xs sm:px-4 sm:text-sm" aria-label="Add animal">
-				<Plus size={18} /> Add animal
-			</a>
-		{/if}
-	</header>
+	<PageHeader title="Animals">
+		Schedules and feeding history.
+		{#snippet actions()}
+			{#if data.household.canEdit}
+				<a href={resolve('/animals/add-animal')} class="primary-button shrink-0"><Plus size={17} /> Add animal</a>
+			{/if}
+		{/snippet}
+	</PageHeader>
 	{#if form?.error}
-		<p class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{form.error}</p>
+		<p class="error" role="alert">{form.error}</p>
 	{/if}
 	{#if animals.length > 0}
 		<section class="grid gap-3">
@@ -69,11 +66,11 @@
 						</h3>
 					{/if}
 					{#each section.animals as animal (animal.id)}
-						<article class="surface p-4 transition-shadow hover:shadow-[0_12px_35px_rgb(28_25_23/0.10)]">
+						<article class="card transition-shadow hover:shadow-[0_12px_35px_rgb(28_25_23/0.10)]">
 							<a href={resolve(`/animals/${animal.id}`)} class="group flex min-w-0 items-start gap-3">
 								<div class="min-w-0 flex-1">
 									<div class="flex flex-wrap items-center gap-2">
-										<h3 class="font-lora text-xl font-semibold text-stone-900 group-hover:text-emerald-800">{animal.name}</h3>
+										<h3 class="section-title group-hover:text-emerald-800">{animal.name}</h3>
 										{#if !animal.habitatId}
 											<span class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500">No tank</span>
 										{/if}
@@ -134,11 +131,11 @@
 			{/each}
 		</section>
 	{:else}
-		<section class="surface flex flex-col items-center px-6 py-14 text-center">
+		<section class="empty-state">
 			<div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
 				<PawPrint size={30} />
 			</div>
-			<h2 class="font-lora text-2xl font-semibold">No animals yet</h2>
+			<h2 class="section-title">No animals yet</h2>
 			<p class="mt-2 max-w-sm text-sm text-stone-500">Add your first animal, then set its feeding schedule and start logging.</p>
 			{#if data.household.canEdit}
 				<a href={resolve('/animals/add-animal')} class="primary-button mt-6"><Plus size={18} /> Add an animal</a>

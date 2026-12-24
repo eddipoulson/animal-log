@@ -9,11 +9,11 @@
 </svelte:head>
 <div class="mx-auto flex min-h-[70dvh] max-w-md flex-col justify-center py-8">
 	<hgroup class="mb-7 text-center">
-		<p class="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">CritterCare</p>
-		<h1 class="font-lora text-4xl font-semibold tracking-tight text-stone-900">Welcome back</h1>
-		<p class="mt-2 text-stone-500">Keep every feeding and schedule in one place.</p>
+		<p class="mb-1 text-sm font-bold text-emerald-700">CritterCare</p>
+		<h1 class="page-title">Welcome back</h1>
+		<p class="mt-1 text-sm text-stone-500">Keep every feeding and schedule in one place.</p>
 	</hgroup>
-	<div class="surface p-5 sm:p-6">
+	<div class="card">
 		{#if data.providers?.length > 0}
 			<form method="post" class="grid gap-3">
 				<input type="hidden" name="next" value={data.next} />
@@ -32,7 +32,7 @@
 		{/if}
 		<form method="post" action="?/login">
 			{#if data.fail}
-				<p class="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">We couldn't sign you in. Check your details and try again.</p>
+				<p class="mb-4 error">We couldn't sign you in. Check your details and try again.</p>
 			{/if}
 			<div class="flex flex-col gap-4">
 				<input type="hidden" name="next" value={data.next} />

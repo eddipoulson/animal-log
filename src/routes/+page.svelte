@@ -1,4 +1,5 @@
 <script>
+	import PageHeader from '$lib/PageHeader.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { resolve } from '$app/paths';
@@ -80,28 +81,27 @@
 	<meta name="description" content="Today's animal care overview and recent activity." />
 </svelte:head>
 
-<div class="flex flex-col gap-6 sm:gap-8">
-	<header class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-		<div>
-			<p class="text-sm font-semibold text-emerald-700">{greeting}, {$page.data.user.name?.split(' ')[0] || 'friend'}{todayLabel ? ` · ${todayLabel}` : ''}</p>
-			<h1 class="mt-1 text-balance font-lora text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">{headline}</h1>
-			{#if data.animals.length}
-				<p class="mt-2 text-sm text-stone-500">
-					Looking after {plural(animalCount, 'animal')}{#if tankCount}&nbsp;in {plural(tankCount, 'tank')}{/if}
-				</p>
-			{/if}
-		</div>
-		<div class="grid grid-cols-2 gap-2 sm:flex">
-			<a href={resolve('/animals/add-food')} class="primary-button">
-				<UtensilsCrossed size={17} /> Log feeding
-			</a>
-			{#if data.household.canEdit}
-				<a href={resolve('/animals/add-animal')} class="secondary-button">
-					<Plus size={17} /> Add animal
+<div class="flex flex-col gap-5">
+	<PageHeader title={headline}>
+		{#snippet above()}
+			<p class="mb-1 text-sm font-bold text-emerald-700">{greeting}, {$page.data.user.name?.split(' ')[0] || 'friend'}{todayLabel ? ` · ${todayLabel}` : ''}</p>
+		{/snippet}
+		{#if data.animals.length}
+			Looking after {plural(animalCount, 'animal')}{#if tankCount}&nbsp;in {plural(tankCount, 'tank')}{/if}
+		{/if}
+		{#snippet actions()}
+			<div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+				<a href={resolve('/animals/add-food')} class="primary-button">
+					<UtensilsCrossed size={17} /> Log feeding
 				</a>
-			{/if}
-		</div>
-	</header>
+				{#if data.household.canEdit}
+					<a href={resolve('/animals/add-animal')} class="secondary-button">
+						<Plus size={17} /> Add animal
+					</a>
+				{/if}
+			</div>
+		{/snippet}
+	</PageHeader>
 
 	{#if data.lowStock.length}
 		<a href={resolve('/animals/inventory')} class="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
@@ -114,7 +114,7 @@
 		<div class="surface overflow-hidden">
 			<div class="flex items-center justify-between border-b border-stone-100 px-4 py-4 sm:px-5">
 				<div>
-					<h2 class="font-lora text-xl font-semibold text-stone-900">Today’s feedings</h2>
+					<h2 class="section-title">Today’s feedings</h2>
 				</div>
 				<a href={resolve('/animals')} class="flex items-center gap-1 text-sm font-bold text-emerald-800 hover:text-emerald-950">
 					All animals <ArrowRight size={16} />
@@ -132,7 +132,7 @@
 							</div>
 							<a
 								href={resolve(`/animals/add-food?animalId=${animal.id}`)}
-								class={[animal.due ? 'primary-button' : 'secondary-button', 'shrink-0 px-3 text-xs']}
+								class={[animal.due ? 'primary-button' : 'secondary-button', 'shrink-0']}
 							>
 								<Plus size={15} /> {animal.due ? 'Feed' : 'Feed again'}
 							</a>
@@ -151,7 +151,7 @@
 		<div class="surface overflow-hidden">
 			<div class="flex items-center justify-between border-b border-stone-100 px-4 py-4 sm:px-5">
 				<div>
-					<h2 class="font-lora text-xl font-semibold text-stone-900">Open tasks</h2>
+					<h2 class="section-title">Open tasks</h2>
 				</div>
 				<a href={resolve('/animals/tasks')} class="flex items-center gap-1 text-sm font-bold text-emerald-800 hover:text-emerald-950">
 					View all <ArrowRight size={16} />
@@ -187,7 +187,7 @@
 	<section class="surface overflow-hidden">
 		<div class="flex items-center justify-between border-b border-stone-100 px-4 py-4 sm:px-5">
 			<div>
-				<h2 class="font-lora text-xl font-semibold text-stone-900">Latest feedings</h2>
+				<h2 class="section-title">Latest feedings</h2>
 			</div>
 			<a href={resolve('/animals')} class="flex items-center gap-1 text-sm font-bold text-emerald-800 hover:text-emerald-950">
 				Feeding history <ArrowRight size={16} />
@@ -221,7 +221,7 @@
 	{#if data.animals.length === 0 && data.household.canEdit}
 		<section class="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/60 p-5 text-center sm:p-8">
 			<PawPrint size={28} class="mx-auto text-emerald-700" />
-			<h2 class="mt-3 font-lora text-xl font-semibold text-stone-900">Start your animal log</h2>
+			<h2 class="mt-3 section-title">Start your animal log</h2>
 			<p class="mx-auto mt-1 max-w-md text-sm text-stone-600">Add an animal to set up feeding days, log meals, and keep care tasks together.</p>
 			<a href={resolve('/animals/add-animal')} class="primary-button mt-4"><Plus size={17} /> Add an animal</a>
 		</section>

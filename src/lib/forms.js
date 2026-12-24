@@ -8,3 +8,14 @@ export function clearAfterSave({ formElement }) {
 		if (result.type === 'redirect') formElement.reset();
 	};
 }
+
+/** Like `clearAfterSave`, for a form that is only shown while adding something. */
+export function closeAfterSave(close) {
+	return (event) => {
+		const finish = clearAfterSave(event);
+		return async (outcome) => {
+			await finish(outcome);
+			if (outcome.result.type === 'redirect') close();
+		};
+	};
+}

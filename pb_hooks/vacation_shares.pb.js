@@ -15,6 +15,11 @@ routerAdd(
 		if (!['feeding_and_tasks', 'feeding_only', 'view_only'].includes(permission)) {
 			return event.json(400, { error: 'Choose a valid link permission.' });
 		}
+		// Anyone helping for longer than this should join the household instead.
+		const days = Number(body.days || 7);
+		if (!Number.isInteger(days) || days < 1 || days > 90) {
+			return event.json(400, { error: 'Choose a whole number of days from 1 to 90.' });
+		}
 
 		const care = require(`${__hooks}/lib/care.js`);
 		const membership = care.membershipFor(event.app, event.auth.id, String(body.household || ''));
@@ -35,7 +40,7 @@ routerAdd(
 		share.set('owner', event.auth.id);
 		share.set('household', householdId);
 		share.set('sharedAnimals', groupIds);
-		share.set('expiresAt', new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());
+		share.set('expiresAt', new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString());
 		share.set('permission', permission);
 		share.set('revoked', false);
 		event.app.save(share);

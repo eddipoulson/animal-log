@@ -47,11 +47,17 @@ export const actions = {
 			return fail(400, { error: 'Choose a valid link permission.' });
 		}
 
+		const days = Number(formData.get('days'));
+		if (!Number.isInteger(days) || days < 1 || days > 90) {
+			return fail(400, { error: 'Choose a whole number of days from 1 to 90.' });
+		}
+
 		// PocketBase checks that every animal belongs to this household.
 		const result = await callCareApi(locals.pb, 'vacation-share/create', {
 			household: locals.household.id,
 			groupIds,
-			permission
+			permission,
+			days
 		});
 		if (result.error) return fail(result.status, { error: result.error });
 

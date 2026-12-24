@@ -1,4 +1,5 @@
 <script>
+	import PageHeader from '$lib/PageHeader.svelte';
 	import AnimalFields from '$lib/Animals/AnimalFields.svelte';
 	import ScheduleFields from '$lib/Animals/ScheduleFields.svelte';
 	import { enhance } from '$app/forms';
@@ -11,11 +12,9 @@
 	<title>Add an animal</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl">
-	<header class="mb-5">
-		<h1 class="font-lora text-3xl font-semibold">Add an animal</h1>
-	</header>
-	<section class="surface p-5 sm:p-6">
+<div class="mx-auto flex max-w-xl flex-col gap-5">
+	<PageHeader title="Add an animal" />
+	<section class="card">
 		<form
 			method="post"
 			action="?/add"
@@ -31,11 +30,15 @@
 			</div>
 			<AnimalFields habitats={data.habitats} tempUnit={data.household.tempUnit} loading={formLoading} />
 			<ScheduleFields loading={formLoading} />
+			<label class="flex items-start gap-3 text-sm text-stone-700">
+				<input type="checkbox" name="sticker" class="mt-0.5 checkbox" disabled={formLoading} />
+				<span><strong class="block text-stone-800">Set up an NFC sticker</strong>Tap your phone on it to open this animal's feeding form. You'll get the link after saving.</span>
+			</label>
 			<button type="submit" class="primary-button w-full" disabled={formLoading}>
 				{formLoading ? 'Adding animal...' : 'Add animal'}
 			</button>
 			{#if form?.error}
-				<p class="text-sm text-red-700" role="alert">{form.error}</p>
+				<p class="error" role="alert">{form.error}</p>
 			{/if}
 		</form>
 	</section>

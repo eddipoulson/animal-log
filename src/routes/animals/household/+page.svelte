@@ -1,4 +1,5 @@
 <script>
+	import PageHeader from '$lib/PageHeader.svelte';
 	import { enhance } from '$app/forms';
 	import { Check, Copy, LogOut, Trash2, UserPlus } from 'lucide-svelte';
 	import { ROLES } from '$lib/care.js';
@@ -30,27 +31,23 @@
 </svelte:head>
 
 <div class="mx-auto flex max-w-xl flex-col gap-5">
-	<header>
-		<p class="text-sm font-bold text-emerald-700">Household</p>
-		<h1 class="mt-1 font-lora text-3xl font-semibold">{data.household.name}</h1>
-		<p class="mt-1 text-sm text-stone-500">Everyone here shares the same animals, tanks, tasks and food stock.</p>
-	</header>
-	{#if form?.error}<p class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{form.error}</p>{/if}
+	<PageHeader title={data.household.name}>Everyone here shares the same animals, tanks, tasks and food stock.</PageHeader>
+	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 
 	{#if data.household.all.length > 1}
-		<form method="POST" action="?/switch" use:enhance class="surface flex items-end gap-3 p-4">
+		<form method="POST" action="?/switch" use:enhance class="card flex items-end gap-3">
 			<div class="min-w-0 flex-1">
 				<label for="household" class="mb-1.5 block text-sm font-bold text-stone-700">Showing on this device</label>
 				<select id="household" name="household" class="field" value={data.household.id}>
 					{#each data.household.all as household (household.id)}<option value={household.id}>{household.name}</option>{/each}
 				</select>
 			</div>
-			<button class="secondary-button">Switch</button>
+			<button class="secondary-button min-h-12.5">Switch</button>
 		</form>
 	{/if}
 
-	<section class="surface p-4 sm:p-5">
-		<h2 class="font-lora text-xl font-semibold">People</h2>
+	<section class="card">
+		<h2 class="section-title">People</h2>
 		<div class="mt-2 divide-y divide-stone-100">
 			{#each data.members as member (member.id)}
 				<div class="flex items-center justify-between gap-3 py-3">
@@ -63,7 +60,7 @@
 							<form method="POST" action="?/member" use:enhance>
 								<input type="hidden" name="id" value={member.id} />
 								<input type="hidden" name="action" value="role" />
-								<select name="role" aria-label={`Role for ${member.name}`} class="field py-2 text-sm" value={member.role} onchange={(event) => event.currentTarget.form.requestSubmit()}>
+								<select name="role" aria-label={`Role for ${member.name}`} class="field" value={member.role} onchange={(event) => event.currentTarget.form.requestSubmit()}>
 									{#each Object.entries(ROLES) as [value, role] (value)}<option {value}>{role.label}</option>{/each}
 								</select>
 							</form>
@@ -76,7 +73,7 @@
 							}}>
 								<input type="hidden" name="id" value={member.id} />
 								<input type="hidden" name="action" value="remove" />
-								<button class="flex h-9 w-9 items-center justify-center rounded-lg text-stone-400 hover:bg-red-50 hover:text-red-600" aria-label={member.isSelf ? 'Leave household' : `Remove ${member.name}`}>
+								<button class="icon-button" aria-label={member.isSelf ? 'Leave household' : `Remove ${member.name}`}>
 									{#if member.isSelf}<LogOut size={16} />{:else}<Trash2 size={16} />{/if}
 								</button>
 							</form>
@@ -92,13 +89,13 @@
 				<label for="memberName" class="mb-1.5 block text-sm font-bold text-stone-700">Your name on care logs</label>
 				<input id="memberName" name="name" class="field" value={me?.name} required maxlength="100" />
 			</div>
-			<button class="secondary-button">Save</button>
+			<button class="secondary-button min-h-12.5">Save</button>
 		</form>
 	</section>
 
 	{#if isOwner}
-		<section class="surface p-4 sm:p-5">
-			<h2 class="font-lora text-xl font-semibold">Invite someone</h2>
+		<section class="card">
+			<h2 class="section-title">Invite someone</h2>
 			<p class="mt-1 text-sm text-stone-500">Each link adds one person and expires after 7 days. They need to sign in to use it.</p>
 			<form method="POST" action="?/invite" use:enhance={() => {
 				copied = false;
@@ -113,8 +110,8 @@
 				<div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
 					<p class="mb-2 text-sm font-bold text-emerald-900">Copy this now. It's only shown once.</p>
 					<div class="flex gap-2">
-						<input aria-label="Invite link" class="field min-h-10 min-w-0 py-2 text-sm" readonly value={form.inviteUrl} />
-						<button type="button" class="secondary-button min-h-10 px-3" onclick={copyInvite} aria-label="Copy invite link">{#if copied}<Check size={17} />{:else}<Copy size={17} />{/if}</button>
+						<input aria-label="Invite link" class="field min-w-0" readonly value={form.inviteUrl} />
+						<button type="button" class="secondary-button" onclick={copyInvite} aria-label="Copy invite link">{#if copied}<Check size={17} />{:else}<Copy size={17} />{/if}</button>
 					</div>
 				</div>
 			{/if}
@@ -129,8 +126,8 @@
 			{/each}
 		</section>
 
-		<section class="surface p-4 sm:p-5">
-			<h2 class="mb-3 font-lora text-xl font-semibold">Settings</h2>
+		<section class="card">
+			<h2 class="mb-3 section-title">Settings</h2>
 			<form method="POST" action="?/settings" use:enhance={() => ({ update }) => update({ reset: false })} class="grid gap-3 sm:grid-cols-2">
 				<div>
 					<label for="householdName" class="mb-1.5 block text-sm font-bold text-stone-700">Household name</label>

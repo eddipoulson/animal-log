@@ -1,12 +1,12 @@
 # CritterCare
 
-CritterCare helps animal owners keep feeding schedules, logs, tanks, and care tasks in one place. Users can add animals, track feedings, and see when each group was last fed. Tanks can contain multiple animal groups, with a quantity for each group. Owners can also create seven-day vacation-care links for selected groups; helpers can log feedings and complete eligible tasks without an account.
+CritterCare helps animal owners keep feeding schedules, logs, tanks, and care tasks in one place. Users can add animals, track feedings, and see when each animal was last fed. Tanks can contain any number of animals. Owners can also create vacation-care links for selected animals, lasting up to 90 days; helpers can log feedings and complete eligible tasks without an account.
 
 The tasks page supports care reminders with an optional due date and notes. Tasks can repeat, belong to a tank or an animal, and be assigned to someone or rotated between everyone in the household. Completing a repeating task creates the next one.
 
 Feeding and completion timestamps are stored as UTC instants and shown in the viewer's local time. Task due dates are calendar dates and won't shift across time zones.
 
-Animal profiles provide NFC sticker URLs that open a preselected feeding form on iPhone and Android. Write the URL to a sticker as an NDEF URL record using an NFC-writing app. The phone's OS opens the link; the PWA itself does not read NFC tags, and the feeding is only logged after the form is submitted.
+Tick "Set up an NFC sticker" when adding an animal, or use its Edit page later, to get a URL that opens a preselected feeding form on iPhone and Android. Write the URL to a sticker as an NDEF URL record using an NFC-writing app. The phone's OS opens the link; the PWA itself does not read NFC tags, and the feeding is only logged after the form is submitted.
 
 ## Households
 

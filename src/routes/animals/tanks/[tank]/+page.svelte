@@ -1,9 +1,9 @@
 <script>
+	import PageHeader from '$lib/PageHeader.svelte';
 	import { enhance } from '$app/forms';
 	import { clearAfterSave } from '$lib/forms.js';
-	import { page } from '$app/stores';
 	import { resolve } from '$app/paths';
-	import { Check, Copy, Plus, Trash2, TriangleAlert, Utensils } from 'lucide-svelte';
+	import { Plus, Trash2, TriangleAlert, Utensils } from 'lucide-svelte';
 	import {
 		maintenanceFor,
 		METRICS,
@@ -21,7 +21,6 @@
 	import { formatDateOnly, formatDateTime, timeSince } from '$lib/dates.js';
 
 	let { data, form } = $props();
-	let copied = $state(false);
 	let resizing = $state(false);
 	let editing = $state(false);
 
@@ -49,8 +48,6 @@
 			(preset) => !data.tasks.some((task) => task.title === preset.title)
 		)
 	);
-	let tagUrl = $derived(`${$page.url.origin}${resolve(`/animals/tanks/${tank.id}`)}`);
-
 	function rangeText({ target, unit }) {
 		if (!target) return 'No target set';
 		const suffix = unit ? ` ${unit}` : '';
@@ -83,15 +80,6 @@
 			resizing = false;
 		}
 	}
-
-	async function copyTagUrl() {
-		try {
-			await navigator.clipboard.writeText(tagUrl);
-			copied = true;
-		} catch (error) {
-			console.error('Failed to copy tank URL:', error);
-		}
-	}
 </script>
 
 <svelte:head>
@@ -99,19 +87,20 @@
 </svelte:head>
 
 <div class="mx-auto flex max-w-xl flex-col gap-5">
-	<header>
-		<a href={resolve('/animals/tanks')} class="text-sm font-bold text-emerald-700 hover:underline">Tanks</a>
-		<h1 class="mt-1 font-lora text-3xl font-semibold">{tank.name}</h1>
-		<p class="mt-1 text-sm text-stone-500">{[TANK_KINDS[tank.kind], describeTankSize(tank, metric)].filter(Boolean).join(' · ')}</p>
-		{#if tank.notes}<p class="mt-2 whitespace-pre-line text-sm text-stone-600">{tank.notes}</p>{/if}
-	</header>
+	<PageHeader title={tank.name}>
+		{#snippet above()}
+			<a href={resolve('/animals/tanks')} class="mb-1 block text-sm font-bold text-emerald-700 hover:underline">Tanks</a>
+		{/snippet}
+		<p>{[TANK_KINDS[tank.kind], describeTankSize(tank, metric)].filter(Boolean).join(' · ')}</p>
+		{#if tank.notes}<p class="mt-1 whitespace-pre-line text-stone-600">{tank.notes}</p>{/if}
+	</PageHeader>
 	<TankSizeWarnings warnings={sizeWarnings} />
 	{#if tank.photo}
 		<img src={`${resolve(`/animals/tanks/${tank.id}/photo`)}?v=${tank.photo}`} alt={tank.name} class="max-h-80 w-full rounded-2xl object-cover" />
 	{/if}
 
-	<section class="surface p-4 sm:p-5">
-		<h2 class="font-lora text-xl font-semibold">Conditions</h2>
+	<section class="card">
+		<h2 class="section-title">Conditions</h2>
 		{#if recorded.length}
 			<div class="mt-3 divide-y divide-stone-100">
 				{#each recorded as metric (metric.key)}
@@ -148,7 +137,7 @@
 							{#if data.household.canEdit}
 								<form method="POST" action="?/removeReading" use:enhance>
 									<input type="hidden" name="id" value={reading.id} />
-									<button aria-label="Remove reading" class="flex h-9 w-9 items-center justify-center rounded-lg text-stone-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={15} /></button>
+									<button aria-label="Remove reading" class="icon-button"><Trash2 size={15} /></button>
 								</form>
 							{/if}
 						</div>
@@ -165,18 +154,18 @@
 					<input id={metric.key} name={metric.key} type="number" step="any" inputmode="decimal" class="field" />
 				</div>
 			{/each}
-			{#if form?.readingError}<p class="col-span-full text-sm text-red-700" role="alert">{form.readingError}</p>{/if}
+			{#if form?.readingError}<p class="col-span-full error" role="alert">{form.readingError}</p>{/if}
 			<button class="primary-button col-span-full"><Plus size={16} /> Log readings</button>
 		</form>
 	</section>
 
-	<section class="surface p-4 sm:p-5">
-		<h2 class="font-lora text-xl font-semibold">Animals</h2>
+	<section class="card">
+		<h2 class="section-title">Animals</h2>
 		{#if data.animals.length}
 			<form method="POST" action="?/feed" use:enhance={clearAfterSave} class="mt-3 grid gap-3">
 				{#each data.animals as animal (animal.id)}
 					<div class="flex items-center gap-3 rounded-xl border border-stone-200 p-3">
-						<input type="checkbox" name="animals" value={animal.id} checked defaultChecked aria-label={`Feed ${animal.name}`} class="h-4 w-4 accent-emerald-700" />
+						<input type="checkbox" name="animals" value={animal.id} checked defaultChecked aria-label={`Feed ${animal.name}`} class="checkbox" />
 						<div class="min-w-0 flex-1">
 							<a href={resolve(`/animals/${animal.id}`)} class="font-semibold text-stone-800 hover:text-emerald-800 hover:underline">{animal.name}</a>
 							<p class="text-sm text-stone-500">
@@ -195,7 +184,7 @@
 						<input id="amount" name="amount" class="field" maxlength="100" placeholder="Optional" />
 					</div>
 				</div>
-				{#if form?.feedError}<p class="text-sm text-red-700" role="alert">{form.feedError}</p>{/if}
+				{#if form?.feedError}<p class="error" role="alert">{form.feedError}</p>{/if}
 				{#if form?.duplicates?.length}
 					<DuplicateWarning duplicates={form.duplicates} />
 					<input type="hidden" name="confirm" value={form.confirm} />
@@ -207,9 +196,9 @@
 		{/if}
 	</section>
 
-	<section class="surface p-4 sm:p-5">
+	<section class="card">
 		<div class="flex items-center justify-between">
-			<h2 class="font-lora text-xl font-semibold">Maintenance</h2>
+			<h2 class="section-title">Maintenance</h2>
 			<a href={resolve('/animals/tasks')} class="text-sm font-bold text-emerald-700 hover:underline">All tasks</a>
 		</div>
 		{#if data.tasks.length}
@@ -228,27 +217,16 @@
 			<p class="mb-2 mt-4 text-sm font-bold text-stone-700">Add a repeating task</p>
 			<form method="POST" action="?/addMaintenance" use:enhance class="flex flex-wrap gap-2">
 				{#each suggestions as preset (preset.title)}
-					<button name="title" value={preset.title} class="secondary-button min-h-10 px-3 text-xs"><Plus size={14} /> {preset.title} · {repeatLabel(preset.every).toLowerCase()}</button>
+					<button name="title" value={preset.title} class="secondary-button"><Plus size={14} /> {preset.title} · {repeatLabel(preset.every).toLowerCase()}</button>
 				{/each}
 			</form>
 		{/if}
-		{#if form?.taskError}<p class="mt-2 text-sm text-red-700" role="alert">{form.taskError}</p>{/if}
-	</section>
-
-	<section class="surface p-4 sm:p-5">
-		<h2 class="font-lora text-xl font-semibold">NFC tank sticker</h2>
-		<p class="mt-1 text-sm text-stone-500">Write this link to an NFC sticker to open this page with a tap.</p>
-		<div class="mt-3 flex gap-2">
-			<input class="field min-w-0" type="url" readonly value={tagUrl} aria-label="NFC tank sticker URL" onfocus={(event) => event.currentTarget.select()} />
-			<button type="button" class="secondary-button shrink-0 px-3" onclick={copyTagUrl}>
-				{#if copied}<Check size={17} /> Copied{:else}<Copy size={17} /> Copy{/if}
-			</button>
-		</div>
+		{#if form?.taskError}<p class="mt-2 error" role="alert">{form.taskError}</p>{/if}
 	</section>
 
 	{#if data.household.canEdit}
-		<details class="surface p-4 sm:p-5" bind:open={editing}>
-			<summary class="cursor-pointer font-lora text-xl font-semibold">Edit tank</summary>
+		<details class="card" bind:open={editing}>
+			<summary class="cursor-pointer section-title">Edit tank</summary>
 			<form method="POST" action="?/edit" enctype="multipart/form-data" use:enhance={() => async ({ result, update }) => {
 				await update({ reset: false });
 				if (result.type === 'redirect') editing = false;
@@ -282,7 +260,7 @@
 						</div>
 					{/each}
 				</fieldset>
-				{#if form?.editError}<p class="text-sm text-red-700 sm:col-span-2" role="alert">{form.editError}</p>{/if}
+				{#if form?.editError}<p class="error sm:col-span-2" role="alert">{form.editError}</p>{/if}
 				<button class="primary-button sm:col-span-2" disabled={resizing}>{resizing ? 'Preparing photo...' : 'Save tank'}</button>
 			</form>
 			<form method="POST" action="?/remove" class="mt-3" onsubmit={(event) => {
