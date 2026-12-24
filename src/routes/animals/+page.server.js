@@ -3,9 +3,15 @@ import { getHouseholdRecord, listHousehold } from '$lib/server/household.js';
 import { logFeedings } from '$lib/server/feedings.js';
 
 export async function load({ locals }) {
-	const animals = await listHousehold(locals, 'animals', { sort: 'name', expand: 'habitat' });
+	const { mutedAnimals, mutedTanks } = locals.household;
+	const [animals, subscriptions] = await Promise.all([
+		listHousehold(locals, 'animals', { sort: 'name', expand: 'habitat' }),
+		// PocketBase only returns the user's own.
+		locals.pb.collection('pushSubscriptions').getList(1, 1)
+	]);
 
 	return {
+		hasReminders: subscriptions.items.length > 0,
 		animals: animals.map((animal) => ({
 			id: animal.id,
 			name: animal.name,
@@ -15,6 +21,7 @@ export async function load({ locals }) {
 			feedEvery: animal.feedEvery,
 			lastFed: animal.lastFed,
 			lastFood: animal.lastFood,
+			muted: mutedAnimals.includes(animal.id) || mutedTanks.includes(animal.habitat),
 			habitatId: animal.habitat ?? '',
 			habitatName: animal.expand?.habitat?.name ?? ''
 		}))

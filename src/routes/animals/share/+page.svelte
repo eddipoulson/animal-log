@@ -2,7 +2,7 @@
 	import PageHeader from '$lib/PageHeader.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Check, Copy, Link2, ShieldCheck, Trash2 } from 'lucide-svelte';
+	import { Ban, Check, Copy, Link2, ShieldCheck, Trash2 } from 'lucide-svelte';
 	import { formatDateOnly, formatDateTime } from '$lib/dates.js';
 
 	let { data, form } = $props();
@@ -13,6 +13,8 @@
 			? formatDateOnly(new Date(Date.now() + days * 24 * 60 * 60 * 1000))
 			: ''
 	);
+
+	let endedCount = $derived(data.shares.filter((share) => share.revoked || share.expired).length);
 
 	async function copyLink() {
 		await navigator.clipboard.writeText(form.shareUrl);
@@ -92,7 +94,14 @@
 	</section>
 
 	<section class="grid gap-3">
-		<h2 class="section-title">Your links</h2>
+		<div class="flex min-h-11 items-center justify-between gap-3">
+			<h2 class="section-title">Your links</h2>
+			{#if endedCount > 1}
+				<form method="POST" action="?/remove" use:enhance>
+					<button class="secondary-button"><Trash2 size={16} /> Clear {endedCount} old links</button>
+				</form>
+			{/if}
+		</div>
 		{#if data.shares.length}
 			{#each data.shares as share (share.id)}
 				<article class="card flex items-start justify-between gap-3">
@@ -115,7 +124,12 @@
 							if (!confirm('Revoke this care link now? Anyone using it will lose access.')) event.preventDefault();
 						}}>
 							<input type="hidden" name="id" value={share.id} />
-							<button type="submit" class="icon-button" aria-label="Revoke care link"><Trash2 size={16} /></button>
+							<button type="submit" class="icon-button" aria-label="Revoke care link" title="Revoke"><Ban size={16} /></button>
+						</form>
+					{:else}
+						<form method="POST" action="?/remove" use:enhance>
+							<input type="hidden" name="id" value={share.id} />
+							<button type="submit" class="icon-button" aria-label="Remove old care link" title="Remove"><Trash2 size={16} /></button>
 						</form>
 					{/if}
 				</article>

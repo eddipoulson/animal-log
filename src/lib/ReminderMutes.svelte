@@ -24,7 +24,7 @@
 	</label>
 {/snippet}
 
-<section class="card">
+<section id="muted" class="card scroll-mt-20">
 	<h2 class="flex items-center gap-2 section-title"><BellOff size={19} class="text-emerald-700" /> Muted reminders</h2>
 	<p class="mt-1 text-sm text-stone-500">Tick anything you don't want reminders about. This only changes your reminders, on all your devices. Tasks assigned to you still come through.</p>
 	<form method="POST" action="?/mutes" onchange={() => (saved = false)} use:enhance={() => async ({ result, update }) => {

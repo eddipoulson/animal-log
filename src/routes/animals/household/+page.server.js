@@ -14,7 +14,6 @@ export async function load({ locals }) {
 		listHousehold(locals, 'habitats', { sort: 'name' })
 	]);
 	const now = Date.now();
-	const me = members.find(({ id }) => id === household.memberId);
 
 	return {
 		members: members.map(({ id, name, role }) => ({
@@ -33,7 +32,7 @@ export async function load({ locals }) {
 		reminders: {
 			animals: animals.map(({ id, name, habitat }) => ({ id, name, tankId: habitat })),
 			tanks: tanks.map(({ id, name }) => ({ id, name })),
-			muted: { animals: me?.mutedAnimals ?? [], tanks: me?.mutedHabitats ?? [] }
+			muted: { animals: household.mutedAnimals, tanks: household.mutedTanks }
 		}
 	};
 }

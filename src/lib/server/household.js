@@ -27,6 +27,8 @@ export async function loadHousehold(pb, preferredId) {
 		canEdit: active.role !== 'feeder',
 		memberId: active.id,
 		memberName: active.name,
+		mutedAnimals: active.mutedAnimals ?? [],
+		mutedTanks: active.mutedHabitats ?? [],
 		all: memberships.map((item) => ({ id: item.household, name: item.expand.household.name }))
 	};
 }

@@ -6,7 +6,7 @@
 	import { getDayOfWeek, localDateKey, timeSince } from '$lib/dates.js';
 	import DuplicateWarning from '$lib/DuplicateWarning.svelte';
 	import { resolve } from '$app/paths';
-	import { PawPrint, Plus, RotateCcw, Utensils, PanelsTopLeft } from 'lucide-svelte';
+	import { Bell, BellOff, PawPrint, Plus, RotateCcw, Utensils, PanelsTopLeft } from 'lucide-svelte';
 
 	let { data, form } = $props();
 	let animals = $derived(data.animals);
@@ -67,29 +67,41 @@
 					{/if}
 					{#each section.animals as animal (animal.id)}
 						<article class="card transition-shadow hover:shadow-[0_12px_35px_rgb(28_25_23/0.10)]">
-							<a href={resolve(`/animals/${animal.id}`)} class="group flex min-w-0 items-start gap-3">
-								<div class="min-w-0 flex-1">
-									<div class="flex flex-wrap items-center gap-2">
-										<h3 class="section-title group-hover:text-emerald-800">{animal.name}</h3>
-										{#if !animal.habitatId}
-											<span class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500">No tank</span>
-										{/if}
-										{#if isDue(animal)}
-											<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Due</span>
-										{/if}
+							<div class="flex items-start gap-2">
+								<a href={resolve(`/animals/${animal.id}`)} class="group flex min-w-0 flex-1 items-start gap-3">
+									<div class="min-w-0 flex-1">
+										<div class="flex flex-wrap items-center gap-2">
+											<h3 class="section-title group-hover:text-emerald-800">{animal.name}</h3>
+											{#if !animal.habitatId}
+												<span class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500">No tank</span>
+											{/if}
+											{#if isDue(animal)}
+												<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Due</span>
+											{/if}
+										</div>
+										<p class="text-sm text-stone-500">{animal.quantity > 1 ? `${animal.quantity} · ` : ''}{animal.description}</p>
+										<div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600">
+											<Utensils size={15} class="text-stone-400" />
+											{#if animal.lastFed}
+												<span>Last fed {#if animal.lastFood} <strong class="text-stone-800">{animal.lastFood}</strong>{/if}</span>
+												<span class="text-stone-400">· {timeSince(animal.lastFed)}</span>
+											{:else}
+												<span class="text-stone-400">No feeds logged</span>
+											{/if}
+										</div>
 									</div>
-									<p class="text-sm text-stone-500">{animal.quantity > 1 ? `${animal.quantity} · ` : ''}{animal.description}</p>
-									<div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600">
-										<Utensils size={15} class="text-stone-400" />
-										{#if animal.lastFed}
-											<span>Last fed {#if animal.lastFood} <strong class="text-stone-800">{animal.lastFood}</strong>{/if}</span>
-											<span class="text-stone-400">· {timeSince(animal.lastFed)}</span>
-										{:else}
-											<span class="text-stone-400">No feeds logged</span>
-										{/if}
-									</div>
-								</div>
-							</a>
+								</a>
+								{#if data.hasReminders}
+									<a
+										href={resolve('/animals/household#muted')}
+										class="-mr-1 -mt-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold hover:bg-stone-50 {animal.muted ? 'text-stone-500' : 'text-emerald-700'}"
+										title={animal.muted ? 'Your reminders are muted' : 'Your reminders are on'}
+										aria-label={`${animal.name}: your reminders are ${animal.muted ? 'muted' : 'on'}. Change`}
+									>
+										{#if animal.muted}<BellOff size={17} /> Muted{:else}<Bell size={17} />{/if}
+									</a>
+								{/if}
+							</div>
 							<div class="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-stone-100 pt-3">
 								<div>
 									<p class="mb-1.5 text-[11px] font-semibold text-stone-400">Feeding schedule</p>

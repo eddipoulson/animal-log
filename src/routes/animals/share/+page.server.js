@@ -6,6 +6,8 @@ import {
 	requireEditor
 } from '$lib/server/household.js';
 
+const hasEnded = (share) => share.revoked || Date.parse(share.expiresAt) <= Date.now();
+
 export async function load({ locals }) {
 	requireEditor(locals);
 	const [animals, shares] = await Promise.all([
@@ -71,6 +73,22 @@ export const actions = {
 		const formData = await request.formData();
 		const share = await getHouseholdRecord(locals, 'careShares', formData.get('id'));
 		await locals.pb.collection('careShares').update(share.id, { revoked: true });
+		throw redirect(303, '/animals/share');
+	},
+	// Clears one expired or revoked link, or all of them when no id is given.
+	remove: async ({ locals, request }) => {
+		requireEditor(locals);
+		const id = (await request.formData()).get('id');
+		const shares = await listHousehold(locals, 'careShares');
+		for (const share of shares) {
+			if (!hasEnded(share) || (id && share.id !== id)) continue;
+			try {
+				await locals.pb.collection('careShares').delete(share.id);
+			} catch (error) {
+				// Someone else in the household just removed it.
+				if (error?.status !== 404) throw error;
+			}
+		}
 		throw redirect(303, '/animals/share');
 	}
 };
